@@ -35,6 +35,28 @@ describe("signed release workflows", () => {
 		expect(release).not.toContain("secrets.");
 	});
 
+	it("authenticates private-repository ancestry checks without persisting Git credentials", () => {
+		for (const name of [
+			"release.yml",
+			"publish-release.yml",
+			"publish-stores.yml",
+		]) {
+			const releaseWorkflow = workflow(name);
+			expect(releaseWorkflow, name).toContain(`GH_TOKEN: \${{ github.token }}`);
+			expect(releaseWorkflow, name).toContain(
+				`repos/$GITHUB_REPOSITORY/compare/\${release_commit}...main`,
+			);
+			expect(releaseWorkflow, name).toContain("ahead|identical");
+			expect(releaseWorkflow, name).toContain("persist-credentials: false");
+			expect(releaseWorkflow, name).not.toContain(
+				"git fetch --no-tags origin main",
+			);
+			expect(releaseWorkflow, name).not.toContain(
+				"git merge-base --is-ancestor",
+			);
+		}
+	});
+
 	it("keeps publication manual and store submission dry by default", () => {
 		const publishRelease = workflow("publish-release.yml");
 		const publishStores = workflow("publish-stores.yml");
