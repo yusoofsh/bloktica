@@ -4,6 +4,7 @@ import { pathToFileURL } from "node:url";
 
 const REQUIRED_PERMISSIONS = [
 	"declarativeNetRequestWithHostAccess",
+	"scripting",
 	"storage",
 	"webNavigation",
 ] as const;
@@ -435,6 +436,13 @@ export function verifyBuild(
 			),
 		);
 	}
+	verifyEntrypoint(
+		buildRoot,
+		errors,
+		"content-scripts/spa-guard.js",
+		"runtime SPA guard",
+		"content-scripts/spa-guard.js",
+	);
 	verifyIcons(buildRoot, manifest, errors);
 
 	const stylexPattern = /\.x[a-zA-Z0-9_-]{3,}(?=\s*[{,])/;

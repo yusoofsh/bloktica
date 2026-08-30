@@ -37,6 +37,11 @@ export type LockAllTabsRequest = {
 	type: "lock-all-tabs";
 };
 
+export type ClientNavigationRequest = {
+	type: "client-navigation";
+	url: string;
+};
+
 export type BackgroundRequest =
 	| GetStatusRequest
 	| SetupProtectionRequest
@@ -44,7 +49,8 @@ export type BackgroundRequest =
 	| UpdateProtectionRequest
 	| GetLockContextRequest
 	| UnlockTabRequest
-	| LockAllTabsRequest;
+	| LockAllTabsRequest
+	| ClientNavigationRequest;
 
 export type ProtectionStatus = {
 	configured: boolean;
@@ -95,6 +101,7 @@ export type ResponseByRequestType = {
 	"get-lock-context": BackgroundResult<LockContext>;
 	"unlock-tab": BackgroundResult<{ unlocked: true }>;
 	"lock-all-tabs": BackgroundResult<{ locked: true }>;
+	"client-navigation": BackgroundResult<{ locked: boolean }>;
 };
 
 export function sendBackgroundRequest<TRequest extends BackgroundRequest>(
@@ -151,6 +158,9 @@ export function parseBackgroundRequest(
 	}
 	if (input.type === "lock-all-tabs") {
 		return { type: input.type };
+	}
+	if (input.type === "client-navigation" && isBoundedString(input.url, 8_192)) {
+		return { type: input.type, url: input.url };
 	}
 	return null;
 }

@@ -14,6 +14,12 @@ const lockSender = (tabId: number) => ({
 	frameId: 0,
 	tab: { id: tabId },
 });
+const pageSender = (tabId: number, url: string, frameId = 0) => ({
+	id: extensionId,
+	url,
+	frameId,
+	tab: { id: tabId, url },
+});
 const website = "example.com";
 const origins = [`http://${website}/*`, `https://${website}/*`] as const;
 
@@ -33,9 +39,11 @@ function fixture(
 		failDynamic?: boolean;
 		failStorage?: boolean;
 		failTabUpdate?: boolean;
+		failClientGuard?: boolean;
 		removePermission?: boolean;
 		removePermissionResults?: readonly boolean[];
 		storageReadGate?: Promise<void>;
+		tabs?: Array<{ id?: number; url?: string }>;
 	} = {},
 ) {
 	let stored = options.stored;
@@ -46,6 +54,7 @@ function fixture(
 	const sessions: unknown[] = [];
 	const removedPermissions: string[][] = [];
 	const tabUpdates: Array<{ tabId: number; url: string }> = [];
+	const clientGuardOrigins: Array<readonly string[] | null> = [];
 	let storageReads = 0;
 	let permissionRemovalIndex = 0;
 	const ports: ProtectionControllerPorts = {
@@ -78,6 +87,13 @@ function fixture(
 				);
 			},
 		},
+		clientGuard: {
+			reconcile: async (values) => {
+				clientGuardOrigins.push(values === null ? null : [...values]);
+				if (options.failClientGuard && values !== null)
+					throw new Error("client guard failure");
+			},
+		},
 		rules: {
 			updateDynamicRules: async (value) => {
 				if (options.failDynamic && dynamic.length > 0)
@@ -96,6 +112,7 @@ function fixture(
 				if (options.failTabUpdate) throw new Error("tab failure");
 				tabUpdates.push({ tabId, url: value.url });
 			},
+			query: async () => options.tabs ?? [],
 		},
 		clock: () => now,
 		randomToken: (() => {
@@ -109,6 +126,7 @@ function fixture(
 		dynamic,
 		sessions,
 		tabUpdates,
+		clientGuardOrigins,
 		removedPermissions,
 		advance: (ms: number) => {
 			now += ms;
@@ -152,6 +170,20 @@ describe("background protection controller", () => {
 				{ condition: { regexFilter: expect.stringContaining("example") } },
 			],
 		});
+		expect(f.clientGuardOrigins).toEqual([null, origins]);
+	});
+
+	it("fails setup closed when the exact-host client guard cannot register", async () => {
+		const f = fixture({ granted: true, failClientGuard: true });
+		const result = await f.controller.handle(
+			{ type: "setup-protection", websiteInput: website, pin: "123456" },
+			sender,
+		);
+		expect(result).toMatchObject({
+			ok: false,
+			error: { code: "internal_error" },
+		});
+		expect(f.getStored()).toBeUndefined();
 	});
 
 	it("returns permission-required without requesting permission", async () => {
@@ -416,6 +448,116 @@ describe("background protection controller", () => {
 		expect(
 			await f.controller.handle({ type: "get-lock-context" }, lockSender(3)),
 		).toMatchObject({ ok: false, error: { code: "lock_context_unavailable" } });
+	});
+
+	it("redirects a locked top-level client route through the nonce-bound lock flow", async () => {
+		const f = fixture({ stored: storedState() });
+		await f.controller.initialize();
+		const route = "https://example.com/account#security";
+
+		expect(
+			await f.controller.handle(
+				{ type: "client-navigation", url: route },
+				pageSender(12, route),
+			),
+		).toEqual({ ok: true, data: { locked: true } });
+		expect(f.tabUpdates).toContainEqual({ tabId: 12, url: lockUrl });
+		expect(
+			await f.controller.handle({ type: "get-lock-context" }, lockSender(12)),
+		).toMatchObject({ ok: true, data: { hostname: website } });
+	});
+
+	it("removes client-route lock context when the lock-page redirect fails", async () => {
+		const f = fixture({ stored: storedState(), failTabUpdate: true });
+		await f.controller.initialize();
+		const route = "https://example.com/account";
+
+		expect(
+			await f.controller.handle(
+				{ type: "client-navigation", url: route },
+				pageSender(16, route),
+			),
+		).toMatchObject({ ok: false, error: { code: "internal_error" } });
+		expect(
+			await f.controller.handle({ type: "get-lock-context" }, lockSender(16)),
+		).toMatchObject({
+			ok: false,
+			error: { code: "lock_context_unavailable" },
+		});
+	});
+
+	it("does not re-lock an unlocked tab on a client route change", async () => {
+		const f = fixture({ stored: storedState() });
+		await f.controller.initialize();
+		await f.controller.recordNavigation(13, "https://example.com/start");
+		const context = await f.controller.handle(
+			{ type: "get-lock-context" },
+			lockSender(13),
+		);
+		if (!context.ok) throw new Error("missing lock context");
+		await f.controller.handle(
+			{ type: "unlock-tab", nonce: context.data.nonce, pin: "123456" },
+			lockSender(13),
+		);
+		const updateCount = f.tabUpdates.length;
+		const route = "https://example.com/client-route";
+
+		expect(
+			await f.controller.handle(
+				{ type: "client-navigation", url: route },
+				pageSender(13, route),
+			),
+		).toEqual({ ok: true, data: { locked: false } });
+		expect(f.tabUpdates).toHaveLength(updateCount);
+	});
+
+	it("immediately redirects open protected tabs when all tabs are re-locked", async () => {
+		const route = "https://example.com/private/client-route";
+		const f = fixture({
+			stored: storedState(),
+			tabs: [{ id: 15, url: route }],
+		});
+		await f.controller.initialize();
+		await f.controller.recordNavigation(15, route);
+		const context = await f.controller.handle(
+			{ type: "get-lock-context" },
+			lockSender(15),
+		);
+		if (!context.ok) throw new Error("missing lock context");
+		await f.controller.handle(
+			{ type: "unlock-tab", nonce: context.data.nonce, pin: "123456" },
+			lockSender(15),
+		);
+
+		expect(
+			await f.controller.handle({ type: "lock-all-tabs" }, sender),
+		).toEqual({ ok: true, data: { locked: true } });
+		expect(f.tabUpdates.at(-1)).toEqual({ tabId: 15, url: lockUrl });
+		expect(
+			await f.controller.handle({ type: "get-lock-context" }, lockSender(15)),
+		).toMatchObject({ ok: true });
+	});
+
+	it("rejects framed, extension-page, and mismatched client-navigation senders", async () => {
+		const f = fixture({ stored: storedState() });
+		await f.controller.initialize();
+		const route = "https://example.com/client-route";
+		for (const candidate of [
+			pageSender(14, route, 2),
+			lockSender(14),
+			pageSender(14, "https://other.example/client-route"),
+		]) {
+			expect(
+				await f.controller.handle(
+					{ type: "client-navigation", url: route },
+					candidate,
+				),
+			).toMatchObject({
+				ok: false,
+				error: { code: "unauthorized_context" },
+			});
+		}
+		expect(f.tabUpdates).toHaveLength(0);
 	});
 
 	it("disables stored protection when either exact permission is missing at startup", async () => {
