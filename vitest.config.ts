@@ -19,5 +19,7 @@ export default defineConfig({
 		environment: "jsdom",
 		include: ["tests/**/*.test.{ts,tsx}"],
 		setupFiles: ["./tests/setup.ts"],
+		// PBKDF2 tests intentionally exercise production-strength work factors.
+		testTimeout: 10_000,
 	},
 });
