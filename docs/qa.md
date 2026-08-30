@@ -1,4 +1,4 @@
-# Chrome QA evidence
+# Chrome v0.1.0 QA evidence
 
 - Date: 2026-08-30
 - Browser: Google Chrome 151.0.7922.174
@@ -21,6 +21,10 @@ The production `.output/chrome-mv3` manifest was first verified unchanged. For d
 
 The temporary Chrome profiles, temporary extension copy, and local server were stopped and moved to Trash after verification. The browser recording was retained outside the repository for local review.
 
+## v0.2.0 automated route coverage
+
+Controller regression tests verify that a locked top-level client route creates a bounded nonce context and redirects to the lock page. They also verify that an unlocked tab remains open, framed or mismatched senders are rejected, failed redirects remove pending context, and **Lock all tabs** immediately redirects open protected tabs. Build verification requires the runtime guard in every browser package without permanent host access. Interactive v0.2.0 browser QA remains separate evidence.
+
 ## Browser matrix
 
 | Target | Minimum | Package validation | Interactive QA |
@@ -28,5 +32,5 @@ The temporary Chrome profiles, temporary extension copy, and local server were s
 | Chrome | 102 | MV3 build, manifest, archive | Verified above |
 | Edge | 102 | MV3 build, manifest, archive | Not claimed |
 | Firefox | 142 | MV3 build, manifest, archive, `web-ext lint` | Not claimed |
-| Safari | 16.4 | MV3 build, manifest, archive, Xcode conversion and unsigned app compilation on macOS | Not claimed |
+| Safari | 16.4 | MV3 build, manifest, runtime guard, archive, Xcode conversion and local-development app packaging on macOS | Not claimed |
 | Brave, Vivaldi, Opera, other Chromium | Current supported release | Use verified Chrome MV3 package | Not claimed |

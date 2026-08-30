@@ -2,19 +2,19 @@
 
 Bloktica is a Manifest V3 extension for Chrome, Edge, Firefox, Safari, and Chromium browsers that puts one exact website behind a local numeric PIN. A correct PIN unlocks only the current tab until that tab closes, the user re-locks all tabs, or the browser restarts.
 
-This is deliberate friction, not parental control or device security. Anyone who can administer the browser can disable or remove the extension or clear its data.
+Bloktica protects direct navigation and observed client-side URL changes while the extension is active. Managed Chrome, Edge, and Firefox deployments can force-install it so standard users cannot disable or remove it. The device administrator remains the trust boundary.
 
 ## Behavior
 
 - Protects one exact hostname on HTTP and HTTPS, including every path and port.
 - Redirects main-frame network navigations to an extension-owned lock page.
+- Detects History API, fragment, and other client-only URL changes through a least-privilege runtime guard.
 - Keeps the original destination in bounded, tab-scoped session storage and never returns it to the lock UI.
 - Stores a PBKDF2-SHA-256 PIN verifier, never the PIN itself.
 - Applies a persisted 30-second cooldown after five incorrect attempts.
 - Requires the current PIN and a one-use authorization token for settings changes.
 - Requests only the configured host at runtime and removes obsolete host access after a successful change.
-
-Client-only SPA route changes and content served without a new main-frame request are outside the declarative network request guarantee.
+- Redirects open protected tabs immediately when the user selects **Lock all tabs**.
 
 ## Develop
 
@@ -45,7 +45,7 @@ mise exec -- bun run verify:all
 mise exec -- bun run zip:all
 ```
 
-Firefox also runs `web-ext lint` (pinned to 10.6.0). On macOS, `mise exec -- bun run package:safari` creates the Safari Xcode project and compiles an unsigned app after the Safari build.
+Firefox also runs `web-ext lint` (pinned to 10.6.0). On macOS, `mise exec -- bun run package:safari` creates the Safari Xcode project and `bloktica-0.2.0-safari-app.zip`. The app is not Developer ID signed or notarized.
 
 Brave, Vivaldi, Opera, and other Chromium browsers use the verified Chrome MV3 package. Edge receives a separately labelled package built by the same Chromium target. CI validates builds, manifests, and archives; it does not claim interactive browser QA for every target.
 
@@ -55,7 +55,7 @@ Brave, Vivaldi, Opera, and other Chromium browsers use the verified Chrome MV3 p
 mise exec -- bun run build:chrome
 ```
 
-Then open the browser's extensions page, enable Developer mode, choose **Load unpacked**, and select the matching `.output/<browser>-mv3` directory. Firefox uses `about:debugging` → **This Firefox** → **Load Temporary Add-on** → its `manifest.json`. Safari uses the generated `.output/safari-xcode` project in Xcode. This workflow does not sign it; local signing and installation are a separate user-controlled step.
+Then open the browser's extensions page, enable Developer mode, choose **Load unpacked**, and select the matching `.output/<browser>-mv3` directory. Firefox uses `about:debugging` → **This Firefox** → **Load Temporary Add-on** → its `manifest.json`. Safari uses the generated `.output/safari-xcode` project in Xcode. Local signing and installation remain a separate user-controlled step.
 
 ## Design and security notes
 
@@ -64,6 +64,7 @@ Then open the browser's extensions page, enable Developer mode, choose **Load un
 - [Chrome QA evidence](./docs/qa.md)
 - [MVP release and rebuild runbook](./docs/release.md)
 - [Permissions and privacy](./docs/privacy.md)
+- [Managed browser deployment](./docs/managed-deployment.md)
 - [Security policy](./SECURITY.md)
 - [Domain vocabulary](./CONTEXT.md)
 

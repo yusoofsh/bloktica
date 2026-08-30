@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 - 2026-08-30
+
+- Detect and lock History API, fragment, and other observed client-only URL changes on the protected website.
+- Redirect open protected tabs immediately when the user selects **Lock all tabs**.
+- Generate the Safari app as `bloktica-0.2.0-safari-app.zip` and show its CI job as `Build Safari`.
+- Document managed browser policy as the supported way to prevent standard users from disabling or removing Bloktica.
+
 ## 0.1.0 - 2026-08-30
 
 - Protect one exact hostname with a local numeric PIN.
