@@ -61,17 +61,29 @@ jobs:
         env:
           APPROVAL: ${{ inputs.approval }}
           DRY_RUN: ${{ inputs.dry_run }}
+          GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ inputs.tag }}
         run: |
           if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
             printf 'release tag must use vX.Y.Z format: %s\n' "$RELEASE_TAG" >&2
             exit 1
           fi
-          git fetch --no-tags origin main
-          git merge-base --is-ancestor HEAD origin/main || {
-            printf '%s\n' "release tag must point to a commit reachable from main" >&2
+          release_commit="$(git rev-parse HEAD)"
+          if [[ ! "$release_commit" =~ ^[0-9a-f]{40}$ ]]; then
+            printf 'invalid release commit: %s\n' "$release_commit" >&2
             exit 1
-          }
+          fi
+          compare_status="$(gh api \
+            "repos/$GITHUB_REPOSITORY/compare/${release_commit}...main" \
+            --jq .status)"
+          case "$compare_status" in
+            ahead|identical) ;;
+            *)
+              printf 'release commit %s is not reachable from main (compare status: %s)\n' \
+                "$release_commit" "$compare_status" >&2
+              exit 1
+              ;;
+          esac
           if [[ "$DRY_RUN" != "true" && "$APPROVAL" != "SUBMIT $RELEASE_TAG" ]]; then
             printf 'non-dry-run submission requires the exact approval text: SUBMIT %s\n' "$RELEASE_TAG" >&2
             exit 1
