@@ -1,0 +1,42 @@
+{
+	"name": "bloktica",
+	"version": "0.1.0",
+	"private": true,
+	"description": "A focused Chrome extension that protects a website behind a local PIN.",
+	"type": "module",
+	"packageManager": "bun@1.4.0",
+	"scripts": {
+		"build": "wxt build",
+		"check": "bun run lint && bun run compile && bun run test && bun run build && bun run verify:build && bun audit",
+		"compile": "tsc --noEmit",
+		"dev": "wxt",
+		"format": "biome check --write .",
+		"lint": "biome check .",
+		"postinstall": "wxt prepare",
+		"test": "vitest run",
+		"test:watch": "vitest",
+		"verify:build": "bun scripts/verify-build.ts",
+		"zip": "wxt zip"
+	},
+	"dependencies": {
+		"@stylexjs/stylex": "^0.19.0",
+		"react": "^19.2.4",
+		"react-dom": "^19.2.4"
+	},
+	"devDependencies": {
+		"@biomejs/biome": "^2.5.11",
+		"@stylexjs/unplugin": "^0.19.0",
+		"@testing-library/jest-dom": "^7.0.1",
+		"@testing-library/react": "^16.3.3",
+		"@testing-library/user-event": "^14.6.6",
+		"@types/bun": "^1.4.0",
+		"@types/react": "^19.2.14",
+		"@types/react-dom": "^19.2.3",
+		"@webext-core/fake-browser": "^2.0.1",
+		"@wxt-dev/module-react": "^1.1.5",
+		"jsdom": "^30.0.1",
+		"typescript": "^5.9.3",
+		"vitest": "^4.1.11",
+		"wxt": "^0.21.3"
+	}
+}

@@ -1,0 +1,43 @@
+*,
+*::before,
+*::after {
+	box-sizing: border-box;
+}
+
+html,
+body {
+	margin: 0;
+	min-width: 320px;
+	min-height: 100%;
+}
+
+body {
+	background: #f8f5ef;
+}
+
+button,
+input {
+	font: inherit;
+}
+
+form {
+	display: grid;
+	gap: 16px;
+}
+
+label > input[type="checkbox"] {
+	accent-color: #087f73;
+	block-size: 20px;
+	inline-size: 20px;
+	vertical-align: middle;
+}
+
+p {
+	line-height: 1.5;
+}
+
+button:focus-visible,
+input:focus-visible {
+	outline: 3px solid #087f73;
+	outline-offset: 2px;
+}
