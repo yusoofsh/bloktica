@@ -4,6 +4,7 @@ import type {
 	InputHTMLAttributes,
 	ReactNode,
 } from "react";
+import { useEffect, useRef } from "react";
 
 import { styles } from "./tokens.stylex";
 
@@ -22,6 +23,12 @@ export function PageShell({
 	children,
 	popup = false,
 }: PageShellProps) {
+	const titleRef = useRef<HTMLHeadingElement>(null);
+	// The heading title is the screen-transition signal; focus it after each change.
+	// biome-ignore lint/correctness/useExhaustiveDependencies: title changes represent screen transitions
+	useEffect(() => {
+		titleRef.current?.focus();
+	}, [title]);
 	return (
 		<div {...stylex.props(styles.app)}>
 			<main
@@ -32,7 +39,9 @@ export function PageShell({
 					{eyebrow ? (
 						<div {...stylex.props(styles.eyebrow)}>{eyebrow}</div>
 					) : null}
-					<h1 {...stylex.props(styles.title)}>{title}</h1>
+					<h1 ref={titleRef} tabIndex={-1} {...stylex.props(styles.title)}>
+						{title}
+					</h1>
 					{description ? (
 						<p {...stylex.props(styles.description)}>{description}</p>
 					) : null}
@@ -50,7 +59,7 @@ export type FieldProps = Omit<
 	id: string;
 	label: string;
 	description?: string;
-	error?: string;
+	error?: string | undefined;
 };
 
 function Field({ id, label, description, error, ...inputProps }: FieldProps) {
@@ -99,7 +108,9 @@ export function PinField(props: PinFieldProps) {
 		<Field
 			autoComplete="new-password"
 			inputMode="numeric"
-			pattern="[0-9]*"
+			pattern="[0-9]{6,12}"
+			minLength={6}
+			maxLength={12}
 			type="password"
 			{...props}
 		/>

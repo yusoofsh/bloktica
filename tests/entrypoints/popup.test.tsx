@@ -84,6 +84,60 @@ describe("Popup", () => {
 		expect(sendBackgroundRequest).toHaveBeenCalledTimes(1);
 	});
 
+	it("shows field-level setup errors before requesting website access", async () => {
+		sendBackgroundRequest.mockResolvedValueOnce({
+			ok: true,
+			data: {
+				configured: false,
+				enabled: false,
+				hostname: null,
+				cooldownRemainingMs: 0,
+				attemptsRemaining: 5,
+			},
+		});
+		render(<Popup />);
+		const website = await screen.findByLabelText("Website");
+		const pin = screen.getByLabelText("PIN");
+		const confirmation = screen.getByLabelText("Confirm PIN");
+		const user = userEvent.setup();
+		await user.type(website, "not a host");
+		await user.type(pin, "12a");
+		await user.type(confirmation, "34");
+		await user.click(screen.getByRole("button", { name: "Enable protection" }));
+
+		expect(website).toHaveAttribute("aria-invalid", "true");
+		expect(pin).toHaveAccessibleErrorMessage(
+			"PIN must contain 6 to 12 ASCII digits.",
+		);
+		expect(confirmation).toHaveAccessibleErrorMessage(
+			"PIN confirmation does not match.",
+		);
+		expect(permissions.request).not.toHaveBeenCalled();
+		expect(sendBackgroundRequest).toHaveBeenCalledTimes(1);
+	});
+
+	it("retries an unavailable background service", async () => {
+		sendBackgroundRequest
+			.mockRejectedValueOnce(new Error("service unavailable"))
+			.mockResolvedValueOnce({
+				ok: true,
+				data: {
+					configured: false,
+					enabled: false,
+					hostname: null,
+					cooldownRemainingMs: 0,
+					attemptsRemaining: 5,
+				},
+			});
+		render(<Popup />);
+		await screen.findByText("service unavailable");
+		await userEvent
+			.setup()
+			.click(screen.getByRole("button", { name: "Try again" }));
+		await screen.findByLabelText("Website");
+		expect(sendBackgroundRequest).toHaveBeenCalledTimes(2);
+	});
+
 	it("gates settings behind the current PIN and submits an authorized update", async () => {
 		sendBackgroundRequest
 			.mockResolvedValueOnce({

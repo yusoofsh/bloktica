@@ -18,11 +18,17 @@ function createBuild(overrides: Record<string, unknown> = {}): string {
 	temporaryRoots.push(root);
 
 	mkdirSync(join(root, "assets"), { recursive: true });
+	for (const size of [16, 32, 48, 96, 128])
+		writeFileSync(join(root, `icon-${size}.png`), "png");
 	writeFileSync(
 		join(root, "manifest.json"),
 		JSON.stringify({
 			manifest_version: 3,
 			name: "Bloktica",
+			minimum_chrome_version: "102",
+			icons: Object.fromEntries(
+				[16, 32, 48, 96, 128].map((size) => [size, `icon-${size}.png`]),
+			),
 			permissions: [
 				"declarativeNetRequestWithHostAccess",
 				"storage",
@@ -33,7 +39,12 @@ function createBuild(overrides: Record<string, unknown> = {}): string {
 				{ resources: ["lock.html"], matches: ["<all_urls>"] },
 			],
 			background: { service_worker: "background.js" },
-			action: { default_popup: "popup.html" },
+			action: {
+				default_popup: "popup.html",
+				default_icon: Object.fromEntries(
+					[16, 32, 48, 96, 128].map((size) => [size, `icon-${size}.png`]),
+				),
+			},
 			...overrides,
 		}),
 	);
@@ -44,11 +55,81 @@ function createBuild(overrides: Record<string, unknown> = {}): string {
 	return root;
 }
 
+function targetOverrides(
+	target: "chrome" | "edge" | "firefox" | "safari",
+): Record<string, unknown> {
+	if (target === "firefox")
+		return {
+			minimum_chrome_version: undefined,
+			browser_specific_settings: {
+				gecko: {
+					id: "@bloktica.yusoofsh",
+					strict_min_version: "142.0",
+					data_collection_permissions: { required: ["none"] },
+				},
+			},
+			background: { scripts: ["background.js"] },
+		};
+	if (target === "safari")
+		return {
+			minimum_chrome_version: undefined,
+			browser_specific_settings: { safari: { strict_min_version: "16.4" } },
+		};
+	return { minimum_chrome_version: "102" };
+}
+
 describe("verifyBuild", () => {
 	it("accepts a valid Chrome MV3 build with the required entrypoints and StyleX CSS", () => {
 		const result = verifyBuild(createBuild());
 
 		expect(result).toEqual({ ok: true, root: expect.any(String) });
+	});
+
+	it.each(["chrome", "edge", "firefox", "safari"] as const)(
+		"accepts the %s target manifest contract",
+		(target) => {
+			const result = verifyBuild(createBuild(targetOverrides(target)), target);
+			expect(result).toEqual({ ok: true, root: expect.any(String) });
+		},
+	);
+
+	it("requires browser-specific background and release metadata", () => {
+		const firefox = verifyBuild(createBuild(), "firefox");
+		expect(firefox.ok).toBe(false);
+		if (!firefox.ok)
+			expect(firefox.errors).toContainEqual(
+				expect.objectContaining({ code: "target_metadata" }),
+			);
+
+		const safari = verifyBuild(
+			createBuild({
+				browser_specific_settings: { safari: { strict_min_version: "16.3" } },
+			}),
+			"safari",
+		);
+		expect(safari.ok).toBe(false);
+		if (!safari.ok)
+			expect(safari.errors).toContainEqual(
+				expect.objectContaining({ code: "target_metadata" }),
+			);
+	});
+
+	it("requires every declared and minimum action icon asset", () => {
+		const root = createBuild({
+			icons: {
+				16: "icon-16.png",
+				32: "missing.png",
+				48: "icon-48.png",
+				96: "icon-96.png",
+				128: "icon-128.png",
+			},
+		});
+		const result = verifyBuild(root);
+		expect(result.ok).toBe(false);
+		if (!result.ok)
+			expect(result.errors).toContainEqual(
+				expect.objectContaining({ code: "icon_missing", path: "missing.png" }),
+			);
 	});
 
 	it("reports a missing or malformed manifest as an actionable failure", () => {

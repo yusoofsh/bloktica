@@ -1,4 +1,4 @@
-import { StrictMode, useEffect, useState } from "react";
+import { StrictMode, useCallback, useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import {
 	type BackgroundError,
@@ -40,32 +40,38 @@ export function LockScreen() {
 	const [error, setError] = useState<BackgroundError | null>(null);
 	const [busy, setBusy] = useState(false);
 	const [unlocked, setUnlocked] = useState(false);
+	const contextRequest = useRef(0);
+
+	const loadContext = useCallback(async () => {
+		const request = ++contextRequest.current;
+		setLoadError(null);
+		setContext(null);
+		try {
+			const result = await sendBackgroundRequest({ type: "get-lock-context" });
+			if (request !== contextRequest.current) return;
+			if (result.ok) {
+				setContext(result.data);
+				setCooldownUntil(
+					result.data.cooldownRemainingMs > 0
+						? Date.now() + result.data.cooldownRemainingMs
+						: 0,
+				);
+			} else setLoadError(result.error);
+		} catch {
+			if (request === contextRequest.current)
+				setLoadError({
+					code: "internal_error",
+					message: "The lock screen could not be loaded.",
+				});
+		}
+	}, []);
 
 	useEffect(() => {
-		let active = true;
-		void sendBackgroundRequest({ type: "get-lock-context" })
-			.then((result) => {
-				if (!active) return;
-				if (result.ok) {
-					setContext(result.data);
-					setCooldownUntil(
-						result.data.cooldownRemainingMs > 0
-							? Date.now() + result.data.cooldownRemainingMs
-							: 0,
-					);
-				} else setLoadError(result.error);
-			})
-			.catch(() => {
-				if (active)
-					setLoadError({
-						code: "internal_error",
-						message: "The lock screen could not be loaded.",
-					});
-			});
+		void loadContext();
 		return () => {
-			active = false;
+			contextRequest.current += 1;
 		};
-	}, []);
+	}, [loadContext]);
 
 	useEffect(() => {
 		if (cooldownUntil <= Date.now()) return undefined;
@@ -126,6 +132,7 @@ export function LockScreen() {
 				<Notice tone="error" title="Unable to verify this lock screen">
 					{loadError.message}
 				</Notice>
+				<Button onClick={() => void loadContext()}>Try again</Button>
 			</PageShell>
 		);
 	}

@@ -57,6 +57,27 @@ describe("LockScreen", () => {
 		expect(screen.queryByLabelText("PIN")).not.toBeInTheDocument();
 	});
 
+	it("retries loading after a context failure", async () => {
+		sendBackgroundRequest
+			.mockRejectedValueOnce(new Error("background disconnected"))
+			.mockResolvedValueOnce({
+				ok: true,
+				data: {
+					hostname: "example.com",
+					nonce: "secret-nonce",
+					cooldownRemainingMs: 0,
+					attemptsRemaining: 5,
+				},
+			});
+		render(<LockScreen />);
+		await screen.findByText("The lock screen could not be loaded.");
+		await userEvent
+			.setup()
+			.click(screen.getByRole("button", { name: "Try again" }));
+		await screen.findByText("example.com");
+		expect(sendBackgroundRequest).toHaveBeenCalledTimes(2);
+	});
+
 	it("submits the background nonce and keeps the destination out of the UI", async () => {
 		sendBackgroundRequest
 			.mockResolvedValueOnce({

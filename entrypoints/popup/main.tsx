@@ -1,4 +1,11 @@
-import { type FormEvent, StrictMode, useEffect, useState } from "react";
+import {
+	type FormEvent,
+	StrictMode,
+	useCallback,
+	useEffect,
+	useRef,
+	useState,
+} from "react";
 import { createRoot } from "react-dom/client";
 import { browser } from "wxt/browser";
 
@@ -33,6 +40,10 @@ type SettingsFields = {
 };
 
 type SettingsStep = "summary" | "authorize" | "edit";
+type ValidationResult = {
+	message: string;
+	fields: Record<string, string>;
+};
 
 const blankSetup: SetupFields = { website: "", pin: "", confirmPin: "" };
 
@@ -92,39 +103,63 @@ export function Popup() {
 	const [error, setError] = useState<string | null>(null);
 	const [notice, setNotice] = useState<string | null>(null);
 	const [busy, setBusy] = useState(false);
+	const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+	const statusRequest = useRef(0);
+	const hasFieldErrors = Object.keys(fieldErrors).length > 0;
 
-	useEffect(() => {
-		let active = true;
-		void sendBackgroundRequest({ type: "get-status" })
-			.then((result) => {
-				if (!active) return;
-				if (result.ok) setStatus(result.data);
-				else setError(describeBackgroundError(result.error));
-			})
-			.catch((reason: unknown) => {
-				if (active) setError(transportError(reason));
-			});
-		return () => {
-			active = false;
-		};
+	const loadStatus = useCallback(async () => {
+		const request = ++statusRequest.current;
+		setStatus(null);
+		setError(null);
+		try {
+			const result = await sendBackgroundRequest({ type: "get-status" });
+			if (request !== statusRequest.current) return;
+			if (result.ok) setStatus(result.data);
+			else setError(describeBackgroundError(result.error));
+		} catch (reason) {
+			if (request === statusRequest.current) setError(transportError(reason));
+		}
 	}, []);
 
-	function validateSetup(): string | null {
+	useEffect(() => {
+		void loadStatus();
+		return () => {
+			statusRequest.current += 1;
+		};
+	}, [loadStatus]);
+
+	function validateSetup(): ValidationResult | null {
+		const fields: Record<string, string> = {};
 		const website = parseProtectedWebsite(setup.website);
-		if (!website.ok) return website.error.message;
-		if (!isValidPin(setup.pin)) return "PIN must contain 6 to 12 ASCII digits.";
+		if (!website.ok) fields.website = website.error.message;
+		if (!isValidPin(setup.pin))
+			fields.pin = "PIN must contain 6 to 12 ASCII digits.";
 		if (setup.pin !== setup.confirmPin)
-			return "PIN confirmation does not match.";
+			fields["confirm-pin"] = "PIN confirmation does not match.";
+		const message = fields.website ?? fields.pin ?? fields["confirm-pin"];
+		if (message) return { message, fields };
 		return null;
+	}
+
+	function clearFieldError(field: string): void {
+		setError(null);
+		setFieldErrors((current) => {
+			if (current[field] === undefined) return current;
+			const next = { ...current };
+			delete next[field];
+			return next;
+		});
 	}
 
 	async function submitSetup(event: FormEvent<HTMLFormElement>) {
 		event.preventDefault();
 		setError(null);
 		setNotice(null);
-		const validationError = validateSetup();
-		if (validationError) {
-			setError(validationError);
+		setFieldErrors({});
+		const validation = validateSetup();
+		if (validation) {
+			setError(validation.message);
+			setFieldErrors(validation.fields);
 			return;
 		}
 
@@ -165,8 +200,12 @@ export function Popup() {
 		event.preventDefault();
 		setError(null);
 		setNotice(null);
+		setFieldErrors({});
 		if (!isValidPin(currentPin)) {
 			setError("Enter your current 6 to 12 digit PIN.");
+			setFieldErrors({
+				"current-pin": "Enter your current 6 to 12 digit PIN.",
+			});
 			return;
 		}
 
@@ -196,15 +235,21 @@ export function Popup() {
 		}
 	}
 
-	function validateSettings(): string | null {
+	function validateSettings(): ValidationResult | null {
+		const fields: Record<string, string> = {};
 		const website = parseProtectedWebsite(settings.website);
-		if (!website.ok) return website.error.message;
+		if (!website.ok) fields["settings-website"] = website.error.message;
 		if (settings.newPin && !isValidPin(settings.newPin)) {
-			return "New PIN must contain 6 to 12 ASCII digits.";
+			fields["new-pin"] = "New PIN must contain 6 to 12 ASCII digits.";
 		}
 		if (settings.newPin !== settings.confirmNewPin) {
-			return "New PIN confirmation does not match.";
+			fields["confirm-new-pin"] = "New PIN confirmation does not match.";
 		}
+		const message =
+			fields["settings-website"] ??
+			fields["new-pin"] ??
+			fields["confirm-new-pin"];
+		if (message) return { message, fields };
 		return null;
 	}
 
@@ -212,14 +257,16 @@ export function Popup() {
 		event.preventDefault();
 		setError(null);
 		setNotice(null);
+		setFieldErrors({});
 		if (!authorizationToken) {
 			setSettingsStep("authorize");
 			setError("Authorize settings again.");
 			return;
 		}
-		const validationError = validateSettings();
-		if (validationError) {
-			setError(validationError);
+		const validation = validateSettings();
+		if (validation) {
+			setError(validation.message);
+			setFieldErrors(validation.fields);
 			return;
 		}
 
@@ -273,7 +320,9 @@ export function Popup() {
 		try {
 			const result = await sendBackgroundRequest({ type: "lock-all-tabs" });
 			if (result.ok)
-				setNotice("All unlocked tabs will be locked on their next visit.");
+				setNotice(
+					"All unlocked tabs will be locked on their next protected navigation.",
+				);
 			else setError(describeBackgroundError(result.error));
 		} catch (reason) {
 			setError(transportError(reason));
@@ -296,6 +345,9 @@ export function Popup() {
 				>
 					{error ?? "Checking protection status."}
 				</Notice>
+				{error ? (
+					<Button onClick={() => void loadStatus()}>Try again</Button>
+				) : null}
 			</PageShell>
 		);
 	}
@@ -308,7 +360,7 @@ export function Popup() {
 				title="Protect your focus"
 				description="Choose one website and put a little friction in front of it."
 			>
-				{error ? (
+				{error && !hasFieldErrors ? (
 					<Notice tone="error" title="Setup not saved">
 						{error}
 					</Notice>
@@ -319,9 +371,12 @@ export function Popup() {
 						label="Website"
 						description="Enter a hostname such as example.com."
 						value={setup.website}
-						onChange={(event) =>
-							setSetup({ ...setup, website: event.currentTarget.value })
-						}
+						required
+						error={fieldErrors.website}
+						onChange={(event) => {
+							clearFieldError("website");
+							setSetup({ ...setup, website: event.currentTarget.value });
+						}}
 						disabled={busy}
 					/>
 					<PinField
@@ -329,18 +384,30 @@ export function Popup() {
 						label="PIN"
 						description="Use 6 to 12 digits."
 						value={setup.pin}
-						onChange={(event) =>
-							setSetup({ ...setup, pin: event.currentTarget.value })
-						}
+						required
+						minLength={6}
+						maxLength={12}
+						pattern="[0-9]{6,12}"
+						error={fieldErrors.pin}
+						onChange={(event) => {
+							clearFieldError("pin");
+							setSetup({ ...setup, pin: event.currentTarget.value });
+						}}
 						disabled={busy}
 					/>
 					<PinField
 						id="confirm-pin"
 						label="Confirm PIN"
 						value={setup.confirmPin}
-						onChange={(event) =>
-							setSetup({ ...setup, confirmPin: event.currentTarget.value })
-						}
+						required
+						minLength={6}
+						maxLength={12}
+						pattern="[0-9]{6,12}"
+						error={fieldErrors["confirm-pin"]}
+						onChange={(event) => {
+							clearFieldError("confirm-pin");
+							setSetup({ ...setup, confirmPin: event.currentTarget.value });
+						}}
 						disabled={busy}
 					/>
 					<Button type="submit" disabled={busy}>
@@ -363,7 +430,7 @@ export function Popup() {
 				title="Protection settings"
 				description="Changes require your current PIN."
 			>
-				{error ? (
+				{error && !hasFieldErrors ? (
 					<Notice tone="error" title="Settings not saved">
 						{error}
 					</Notice>
@@ -375,7 +442,15 @@ export function Popup() {
 							label="Current PIN"
 							autoComplete="current-password"
 							value={currentPin}
-							onChange={(event) => setCurrentPin(event.currentTarget.value)}
+							required
+							minLength={6}
+							maxLength={12}
+							pattern="[0-9]{6,12}"
+							error={fieldErrors["current-pin"]}
+							onChange={(event) => {
+								clearFieldError("current-pin");
+								setCurrentPin(event.currentTarget.value);
+							}}
 							disabled={busy}
 						/>
 						<Button type="submit" disabled={busy}>
@@ -388,9 +463,15 @@ export function Popup() {
 							id="settings-website"
 							label="Website"
 							value={settings.website}
-							onChange={(event) =>
-								setSettings({ ...settings, website: event.currentTarget.value })
-							}
+							required
+							error={fieldErrors["settings-website"]}
+							onChange={(event) => {
+								clearFieldError("settings-website");
+								setSettings({
+									...settings,
+									website: event.currentTarget.value,
+								});
+							}}
 							disabled={busy}
 						/>
 						<PinField
@@ -398,21 +479,31 @@ export function Popup() {
 							label="New PIN (optional)"
 							description="Leave blank to keep your current PIN."
 							value={settings.newPin}
-							onChange={(event) =>
-								setSettings({ ...settings, newPin: event.currentTarget.value })
-							}
+							minLength={6}
+							maxLength={12}
+							pattern="[0-9]{6,12}"
+							error={fieldErrors["new-pin"]}
+							onChange={(event) => {
+								clearFieldError("new-pin");
+								setSettings({ ...settings, newPin: event.currentTarget.value });
+							}}
 							disabled={busy}
 						/>
 						<PinField
 							id="confirm-new-pin"
 							label="Confirm new PIN"
 							value={settings.confirmNewPin}
-							onChange={(event) =>
+							minLength={6}
+							maxLength={12}
+							pattern="[0-9]{6,12}"
+							error={fieldErrors["confirm-new-pin"]}
+							onChange={(event) => {
+								clearFieldError("confirm-new-pin");
 								setSettings({
 									...settings,
 									confirmNewPin: event.currentTarget.value,
-								})
-							}
+								});
+							}}
 							disabled={busy || settings.newPin.length === 0}
 						/>
 						<label>

@@ -62,6 +62,9 @@ describe("Bloktica UI foundation", () => {
 		);
 		expect(website).toHaveAccessibleErrorMessage("Enter a valid hostname.");
 		expect(pin).toHaveAttribute("inputmode", "numeric");
+		expect(pin).toHaveAttribute("pattern", "[0-9]{6,12}");
+		expect(pin).toHaveAttribute("minlength", "6");
+		expect(pin).toHaveAttribute("maxlength", "12");
 		expect(pin).toHaveAccessibleDescription("Use 6 to 12 digits.");
 
 		await user.type(website, "example.com");
