@@ -2,7 +2,6 @@ name: CI
 
 on:
   pull_request:
-    # Run for every PR target; this private MVP currently uses a feature branch as its default.
   push:
     branches:
       - main
@@ -43,14 +42,20 @@ jobs:
         run: mise exec -- bun run check
 
   browser-build:
-    name: Build ${{ matrix.browser }} MV3 package
+    name: Build ${{ matrix.display_name }}
     needs: quality
     runs-on: ubuntu-latest
     timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        browser: [chrome, edge, firefox]
+        include:
+          - browser: chrome
+            display_name: Chrome
+          - browser: edge
+            display_name: Edge
+          - browser: firefox
+            display_name: Firefox
     steps:
       - name: Check out repository
         uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
