@@ -1,10 +1,18 @@
 import { browser } from "wxt/browser";
 import { createProtectionController } from "../src/background/controller";
+import {
+	createSpaGuardScriptingPort,
+	reconcileSpaGuardRegistration,
+} from "../src/browser/spa-guard";
 
 const STATE_KEY = "bloktica-state";
 const SESSION_KEY = "bloktica-session";
 
 export default defineBackground(() => {
+	const spaGuard = createSpaGuardScriptingPort(
+		(browser as unknown as { scripting?: unknown }).scripting,
+	);
+
 	const controller = createProtectionController({
 		extensionId: browser.runtime.id,
 		lockPageUrl: browser.runtime.getURL("/lock.html"),
@@ -32,6 +40,17 @@ export default defineBackground(() => {
 			remove: (origins) =>
 				browser.permissions.remove({ origins: [...origins] }),
 		},
+		clientGuard: {
+			reconcile: async (permissionOrigins) => {
+				if (!spaGuard) {
+					console.error(
+						"Bloktica client route protection is unavailable in this browser.",
+					);
+					throw new Error("runtime content scripts unavailable");
+				}
+				await reconcileSpaGuardRegistration(spaGuard, permissionOrigins);
+			},
+		},
 		rules: {
 			updateDynamicRules: (options) =>
 				browser.declarativeNetRequest.updateDynamicRules(options),
@@ -50,6 +69,11 @@ export default defineBackground(() => {
 			update: async (tabId, update) => {
 				await browser.tabs.update(tabId, update);
 			},
+			query: async (urlPatterns) =>
+				(await browser.tabs.query({ url: [...urlPatterns] })).map((tab) => ({
+					...(tab.id === undefined ? {} : { id: tab.id }),
+					...(tab.url === undefined ? {} : { url: tab.url }),
+				})),
 		},
 	});
 
@@ -74,6 +98,24 @@ export default defineBackground(() => {
 	browser.webNavigation.onBeforeNavigate.addListener((details) => {
 		if (details.frameId === 0) {
 			void controller.recordNavigation(details.tabId, details.url);
+		}
+	});
+
+	browser.webNavigation.onHistoryStateUpdated?.addListener((details) => {
+		if (details.frameId === 0) {
+			void controller.recordClientNavigation(details.tabId, details.url);
+		}
+	});
+
+	browser.webNavigation.onReferenceFragmentUpdated?.addListener((details) => {
+		if (details.frameId === 0) {
+			void controller.recordClientNavigation(details.tabId, details.url);
+		}
+	});
+
+	browser.tabs.onUpdated.addListener((tabId, changeInfo) => {
+		if (typeof changeInfo.url === "string") {
+			void controller.recordClientNavigation(tabId, changeInfo.url);
 		}
 	});
 

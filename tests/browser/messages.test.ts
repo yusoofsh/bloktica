@@ -62,7 +62,26 @@ describe("parseBackgroundRequest", () => {
 			input: { type: "lock-all-tabs" },
 			expected: { type: "lock-all-tabs" },
 		},
+		{
+			input: {
+				type: "client-navigation",
+				url: "https://example.com/account#security",
+			},
+			expected: {
+				type: "client-navigation",
+				url: "https://example.com/account#security",
+			},
+		},
 	])("accepts the bounded $expected.type request", ({ input, expected }) => {
 		expect(parseBackgroundRequest(input)).toEqual(expected);
+	});
+
+	it("rejects an oversized client-navigation URL", () => {
+		expect(
+			parseBackgroundRequest({
+				type: "client-navigation",
+				url: `https://example.com/${"a".repeat(8_193)}`,
+			}),
+		).toBeNull();
 	});
 });

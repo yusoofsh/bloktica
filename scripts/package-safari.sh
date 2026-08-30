@@ -6,6 +6,8 @@ project_dir=".output/safari-xcode"
 project_file="$project_dir/Bloktica/Bloktica.xcodeproj"
 derived_data=".output/safari-derived-data"
 app_dir="$(pwd)/.output/safari-app"
+version="$(bun -e 'const value = await Bun.file("package.json").json(); if (typeof value.version !== "string" || !/^\d+\.\d+\.\d+$/.test(value.version)) process.exit(1); process.stdout.write(value.version);')"
+app_archive=".output/bloktica-${version}-safari-app.zip"
 
 if [ "$(uname -s)" != "Darwin" ]; then
 	printf '%s\n' "Safari packaging requires macOS (xcrun safari-web-extension-converter)." >&2
@@ -43,5 +45,13 @@ if [ ! -d "$app_dir/Bloktica.app" ]; then
 	exit 1
 fi
 
+rm -f "$app_archive"
+ditto -c -k --sequesterRsrc --keepParent "$app_dir/Bloktica.app" "$app_archive"
+if [ ! -f "$app_archive" ]; then
+	printf '%s\n' "Safari app archive was not created: $app_archive" >&2
+	exit 1
+fi
+
 printf '%s\n' "Safari Xcode project packaged at $project_dir"
-printf '%s\n' "Unsigned Safari app compiled at .output/safari-app/Bloktica.app"
+printf '%s\n' "Safari app compiled at .output/safari-app/Bloktica.app"
+printf '%s\n' "Safari app archive created at $app_archive"

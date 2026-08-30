@@ -1,6 +1,6 @@
 # ADR 0001: Use Chrome MV3 navigation rules for locking
 
-- Status: Accepted
+- Status: Accepted; extended by ADR 0003
 - Date: 2026-08-30
 
 ## Context
@@ -25,7 +25,7 @@ Request the exact HTTP and HTTPS host origins from the popup during a user gestu
 - An unlock applies only to one tab and can be revoked without changing the global redirect rule.
 - `/lock.html` must be web-accessible, so it renders no protected data until background sender verification succeeds.
 - Dynamic rules survive browser restarts; session allow rules do not.
-- Client-only SPA route changes and responses that do not issue a main-frame request are outside the guarantee.
+- ADR 0003 adds a runtime guard for observed client-only URL changes. DNR remains the only before-page-open network guarantee.
 - Firefox support requires a separate design and product decision.
 
 ## Rejected alternatives

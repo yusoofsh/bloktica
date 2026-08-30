@@ -32,6 +32,7 @@ export default defineConfig({
 		},
 		permissions: [
 			"declarativeNetRequestWithHostAccess",
+			"scripting",
 			"storage",
 			"webNavigation",
 		],

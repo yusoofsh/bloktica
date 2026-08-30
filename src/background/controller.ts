@@ -52,6 +52,10 @@ export type PermissionsPort = {
 	remove: (origins: readonly string[]) => Promise<boolean>;
 };
 
+export type ClientGuardPort = {
+	reconcile: (permissionOrigins: readonly string[] | null) => Promise<void>;
+};
+
 export type RulesPort = {
 	updateDynamicRules: (
 		options: Browser.declarativeNetRequest.UpdateRuleOptions,
@@ -64,6 +68,9 @@ export type RulesPort = {
 
 export type TabsPort = {
 	update: (tabId: number, update: { url: string }) => Promise<void>;
+	query: (
+		urlPatterns: readonly string[],
+	) => Promise<Array<{ id?: number; url?: string }>>;
 };
 
 export type SessionPort = {
@@ -77,6 +84,7 @@ export type ProtectionControllerPorts = {
 	storage: StoragePort;
 	session: SessionPort;
 	permissions: PermissionsPort;
+	clientGuard: ClientGuardPort;
 	rules: RulesPort;
 	tabs: TabsPort;
 	clock?: () => number;
@@ -175,6 +183,19 @@ export function createProtectionController(ports: ProtectionControllerPorts) {
 			sender.frameId === 0 &&
 			tabId !== undefined &&
 			sender.url === ports.lockPageUrl
+		);
+	};
+	const isClientNavigationSender = (sender: ControllerSender, url: string) => {
+		const tabId = senderTab(sender);
+		return (
+			isSender(sender) &&
+			sender.frameId === 0 &&
+			tabId !== undefined &&
+			isValidTabId(tabId) &&
+			typeof sender.url === "string" &&
+			isProtectedUrl(sender.url) &&
+			(sender.tab?.url === undefined || isProtectedUrl(sender.tab.url)) &&
+			isProtectedUrl(url)
 		);
 	};
 	const persistRule = async (hostname: string) => {
@@ -329,6 +350,7 @@ export function createProtectionController(ports: ProtectionControllerPorts) {
 				"Bloktica could not initialize safely.",
 			);
 			await Promise.allSettled([
+				ports.clientGuard.reconcile(null),
 				ports.rules.clearSessionRules(),
 				removeRedirect(),
 			]);
@@ -345,6 +367,7 @@ export function createProtectionController(ports: ProtectionControllerPorts) {
 		unlocked.clear();
 		authorization = null;
 		await Promise.allSettled([
+			ports.clientGuard.reconcile(null),
 			ports.rules.clearSessionRules(),
 			removeRedirect(),
 		]);
@@ -359,6 +382,7 @@ export function createProtectionController(ports: ProtectionControllerPorts) {
 			await saveSession();
 			await ports.rules.clearSessionRules();
 			await removeRedirect();
+			await ports.clientGuard.reconcile(null);
 			return;
 		}
 		if (typeof raw !== "object" || raw === null) {
@@ -493,11 +517,13 @@ export function createProtectionController(ports: ProtectionControllerPorts) {
 		if (!state.config) {
 			await clearSession();
 			await removeRedirect();
+			await ports.clientGuard.reconcile(null);
 			return;
 		}
 		if (!state.config.enabled) {
 			await clearSession();
 			await removeRedirect();
+			await ports.clientGuard.reconcile(null);
 			await ports.permissions
 				.remove(state.config.website.permissionOrigins)
 				.catch(() => false);
@@ -514,6 +540,7 @@ export function createProtectionController(ports: ProtectionControllerPorts) {
 			await Promise.all([
 				save(),
 				removeRedirect(),
+				ports.clientGuard.reconcile(null),
 				ports.permissions
 					.remove(unavailableConfig.website.permissionOrigins)
 					.catch(() => false),
@@ -521,6 +548,7 @@ export function createProtectionController(ports: ProtectionControllerPorts) {
 			return;
 		}
 		await persistRule(state.config.website.hostname);
+		await ports.clientGuard.reconcile(state.config.website.permissionOrigins);
 		if (unlocked.size > 0)
 			await reconcileUnlocks(state.config.website.hostname, []);
 	}
@@ -564,6 +592,21 @@ export function createProtectionController(ports: ProtectionControllerPorts) {
 		sender: ControllerSender,
 	): Promise<BackgroundResult<unknown>> {
 		if (message.type === "get-status") return ok(status());
+		if (message.type === "client-navigation") {
+			const tabId = senderTab(sender);
+			if (
+				tabId === undefined ||
+				!isClientNavigationSender(sender, message.url)
+			) {
+				return fail(
+					"unauthorized_context",
+					"The client navigation sender is not authorized.",
+				);
+			}
+			return ok({
+				locked: await recordClientNavigationInternal(tabId, message.url),
+			});
+		}
 		if (message.type === "setup-protection") {
 			if (state.config)
 				return fail("already_configured", "Protection is already configured.");
@@ -592,11 +635,15 @@ export function createProtectionController(ports: ProtectionControllerPorts) {
 			};
 			try {
 				await persistRule(website.value.hostname);
+				await ports.clientGuard.reconcile(website.value.permissionOrigins);
 				state = next;
 				await save();
 			} catch {
 				state = old;
-				await removeRedirect().catch(() => undefined);
+				await Promise.allSettled([
+					removeRedirect(),
+					ports.clientGuard.reconcile(null),
+				]);
 				return fail("internal_error", "Protection could not be saved.");
 			}
 			return ok(status());
@@ -762,8 +809,13 @@ export function createProtectionController(ports: ProtectionControllerPorts) {
 				cooldown: createCooldownState(),
 			};
 			try {
-				if (message.enabled) await persistRule(website.value.hostname);
-				else await removeRedirect();
+				if (message.enabled) {
+					await persistRule(website.value.hostname);
+					await ports.clientGuard.reconcile(website.value.permissionOrigins);
+				} else {
+					await removeRedirect();
+					await ports.clientGuard.reconcile(null);
+				}
 				await clearUnlocks(oldConfig.website.hostname);
 				pending.clear();
 				state = next;
@@ -799,6 +851,11 @@ export function createProtectionController(ports: ProtectionControllerPorts) {
 					? persistRule(oldConfig.website.hostname)
 					: removeRedirect()
 				).catch(() => undefined);
+				await ports.clientGuard
+					.reconcile(
+						oldConfig.enabled ? oldConfig.website.permissionOrigins : null,
+					)
+					.catch(() => undefined);
 				if (oldConfig.enabled && oldUnlocked.size > 0) {
 					await reconcileUnlocks(oldConfig.website.hostname, []).catch(
 						() => undefined,
@@ -811,6 +868,7 @@ export function createProtectionController(ports: ProtectionControllerPorts) {
 		}
 		if (message.type === "lock-all-tabs") {
 			await clearUnlocks();
+			await lockOpenProtectedTabs();
 			await saveSession();
 			return ok({ locked: true });
 		}
@@ -837,6 +895,55 @@ export function createProtectionController(ports: ProtectionControllerPorts) {
 				else pending.delete(tabId);
 			}
 		});
+	}
+	async function recordClientNavigationInternal(
+		tabId: number,
+		url: string,
+	): Promise<boolean> {
+		if (
+			initFailure ||
+			!state.config?.enabled ||
+			!isValidTabId(tabId) ||
+			unlocked.has(tabId) ||
+			url === ports.lockPageUrl
+		) {
+			return false;
+		}
+		if (!isProtectedUrl(url)) {
+			if (pending.delete(tabId)) await saveSession();
+			return false;
+		}
+		const nonce = token();
+		if (nonce.length === 0 || nonce.length > 128) return false;
+		const previous = pending.get(tabId);
+		pending.set(tabId, { url, nonce, expiresAt: now() + PENDING_TTL });
+		try {
+			await saveSession();
+			await ports.tabs.update(tabId, { url: ports.lockPageUrl });
+		} catch (cause) {
+			if (previous) pending.set(tabId, previous);
+			else pending.delete(tabId);
+			await saveSession().catch(() => undefined);
+			throw cause;
+		}
+		return true;
+	}
+	async function recordClientNavigation(
+		tabId: number,
+		url: string,
+	): Promise<void> {
+		return serialize(async () => {
+			await initialize();
+			await recordClientNavigationInternal(tabId, url);
+		});
+	}
+	async function lockOpenProtectedTabs(): Promise<void> {
+		if (!state.config?.enabled) return;
+		const tabs = await ports.tabs.query(state.config.website.permissionOrigins);
+		for (const tab of tabs) {
+			if (tab.id === undefined || tab.url === undefined) continue;
+			await recordClientNavigationInternal(tab.id, tab.url);
+		}
 	}
 	async function removeTab(tabId: number): Promise<void> {
 		return serialize(async () => {
@@ -882,6 +989,7 @@ export function createProtectionController(ports: ProtectionControllerPorts) {
 			authorization = null;
 			await Promise.allSettled([
 				removeRedirect(),
+				ports.clientGuard.reconcile(null),
 				clearUnlocks(hostname),
 				save(),
 				saveSession(),
@@ -892,6 +1000,7 @@ export function createProtectionController(ports: ProtectionControllerPorts) {
 		initialize,
 		handle,
 		recordNavigation,
+		recordClientNavigation,
 		removeTab,
 		handlePermissionsRemoved,
 	};

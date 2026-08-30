@@ -81,7 +81,7 @@ jobs:
       - name: Upload browser package
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: bloktica-${{ matrix.browser }}-mv3-${{ github.sha }}
+          name: bloktica-${{ matrix.browser }}-${{ github.sha }}
           path: |
             .output/${{ matrix.browser }}-mv3
             .output/*${{ matrix.browser }}*.zip
@@ -91,7 +91,7 @@ jobs:
           retention-days: 7
 
   safari-build:
-    name: Build Safari MV3 package
+    name: Build Safari
     needs: quality
     runs-on: macos-15
     timeout-minutes: 15
@@ -114,12 +114,12 @@ jobs:
         run: mise exec -- bun run verify:safari
       - name: Zip Safari package
         run: mise exec -- bun run zip:safari
-      - name: Convert and compile unsigned Safari app
+      - name: Convert and compile Safari app
         run: mise exec -- bun run package:safari
       - name: Upload Safari package
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
         with:
-          name: bloktica-safari-mv3-${{ github.sha }}
+          name: bloktica-safari-${{ github.sha }}
           path: |
             .output/safari-mv3
             .output/*safari*.zip

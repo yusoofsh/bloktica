@@ -7,7 +7,7 @@ Security expectations:
 - Never commit PINs, credentials, browser profiles, or generated secrets.
 - Do not broaden host permissions or add data collection without a reviewed change.
 - Run `mise exec -- bun run check` and browser package verification before delivery.
-- Treat a browser administrator's ability to disable, remove, or clear the extension as an accepted limitation.
+- Use enterprise force-install policy when standard users must not disable or remove the extension. Treat the device administrator as the trust boundary.
 
 `bun run audit` ignores `GHSA-w3rx-r6r6-pgpr` and `GHSA-5p2g-fcmc-qvqq` only because Mozilla's current `web-ext` linter pins the affected `image-size` release. The linter receives repository-owned PNG files and is not part of the shipped extension. Remove both exceptions when Mozilla publishes a patched dependency chain.
 

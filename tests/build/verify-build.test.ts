@@ -18,6 +18,7 @@ function createBuild(overrides: Record<string, unknown> = {}): string {
 	temporaryRoots.push(root);
 
 	mkdirSync(join(root, "assets"), { recursive: true });
+	mkdirSync(join(root, "content-scripts"), { recursive: true });
 	for (const size of [16, 32, 48, 96, 128])
 		writeFileSync(join(root, `icon-${size}.png`), "png");
 	writeFileSync(
@@ -31,6 +32,7 @@ function createBuild(overrides: Record<string, unknown> = {}): string {
 			),
 			permissions: [
 				"declarativeNetRequestWithHostAccess",
+				"scripting",
 				"storage",
 				"webNavigation",
 			],
@@ -49,6 +51,10 @@ function createBuild(overrides: Record<string, unknown> = {}): string {
 		}),
 	);
 	writeFileSync(join(root, "background.js"), "/* background */");
+	writeFileSync(
+		join(root, "content-scripts", "spa-guard.js"),
+		"/* runtime SPA guard */",
+	);
 	writeFileSync(join(root, "lock.html"), "<!doctype html>");
 	writeFileSync(join(root, "popup.html"), "<!doctype html>");
 	writeFileSync(join(root, "assets", "styles.css"), ".x1abc123{color:red}");
@@ -223,5 +229,21 @@ describe("verifyBuild", () => {
 				expect.objectContaining({ code: "stylex_css_missing" }),
 			]),
 		);
+	});
+
+	it("requires the runtime SPA guard without broad permanent host access", () => {
+		const root = createBuild();
+		rmSync(join(root, "content-scripts", "spa-guard.js"));
+
+		const result = verifyBuild(root);
+
+		expect(result.ok).toBe(false);
+		if (!result.ok)
+			expect(result.errors).toContainEqual(
+				expect.objectContaining({
+					code: "entrypoint_missing",
+					path: "content-scripts/spa-guard.js",
+				}),
+			);
 	});
 });
