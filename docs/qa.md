@@ -20,3 +20,13 @@ The production `.output/chrome-mv3` manifest was first verified unchanged. For d
 - After an isolated browser restart, local configuration and the dynamic redirect rule remained, while session storage and allow rules were empty; a new protected navigation was locked.
 
 The temporary Chrome profiles, temporary extension copy, and local server were stopped and moved to Trash after verification. The browser recording was retained outside the repository for local review.
+
+## Browser matrix
+
+| Target | Minimum | Package validation | Interactive QA |
+| --- | --- | --- | --- |
+| Chrome | 102 | MV3 build, manifest, archive | Verified above |
+| Edge | 102 | MV3 build, manifest, archive | Not claimed |
+| Firefox | 142 | MV3 build, manifest, archive, `web-ext lint` | Not claimed |
+| Safari | 16.4 | MV3 build, manifest, archive, Xcode conversion and unsigned app compilation on macOS | Not claimed |
+| Brave, Vivaldi, Opera, other Chromium | Current supported release | Use verified Chrome MV3 package | Not claimed |

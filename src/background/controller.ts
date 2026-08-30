@@ -73,7 +73,7 @@ export type SessionPort = {
 
 export type ProtectionControllerPorts = {
 	extensionId: string;
-	lockPageUrl?: string;
+	lockPageUrl: string;
 	storage: StoragePort;
 	session: SessionPort;
 	permissions: PermissionsPort;
@@ -106,7 +106,6 @@ const STATE_VERSION = 1;
 const PENDING_TTL = 120_000;
 const AUTH_TTL = 60_000;
 const MAX_URL_LENGTH = 8_192;
-const DEFAULT_LOCK_PATH = "/lock.html";
 
 const fail = <T>(
 	code: BackgroundErrorCode,
@@ -171,14 +170,11 @@ export function createProtectionController(ports: ProtectionControllerPorts) {
 	const senderTab = (sender: ControllerSender) => sender.tab?.id;
 	const isLockSender = (sender: ControllerSender) => {
 		const tabId = senderTab(sender);
-		const lockPrefix =
-			ports.lockPageUrl ??
-			`chrome-extension://${ports.extensionId}${DEFAULT_LOCK_PATH}`;
 		return (
 			isSender(sender) &&
 			sender.frameId === 0 &&
 			tabId !== undefined &&
-			sender.url === lockPrefix
+			sender.url === ports.lockPageUrl
 		);
 	};
 	const persistRule = async (hostname: string) => {
@@ -825,13 +821,7 @@ export function createProtectionController(ports: ProtectionControllerPorts) {
 		return serialize(async () => {
 			await initialize();
 			if (initFailure || !state.config?.enabled || !isValidTabId(tabId)) return;
-			if (
-				unlocked.has(tabId) ||
-				url ===
-					(ports.lockPageUrl ??
-						`chrome-extension://${ports.extensionId}${DEFAULT_LOCK_PATH}`)
-			)
-				return;
+			if (unlocked.has(tabId) || url === ports.lockPageUrl) return;
 			if (!isProtectedUrl(url)) {
 				if (pending.delete(tabId)) await saveSession().catch(() => undefined);
 				return;

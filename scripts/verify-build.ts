@@ -11,6 +11,9 @@ const ALLOWED_OPTIONAL_HOST_PERMISSIONS = [
 	"http://*/*",
 	"https://*/*",
 ] as const;
+const ICON_SIZES = [16, 32, 48, 96, 128] as const;
+export const BUILD_TARGETS = ["chrome", "edge", "firefox", "safari"] as const;
+export type BuildTarget = (typeof BUILD_TARGETS)[number];
 
 export type BuildVerificationError = {
 	code:
@@ -23,7 +26,9 @@ export type BuildVerificationError = {
 		| "optional_host_permissions"
 		| "web_accessible_resources"
 		| "entrypoint_missing"
-		| "stylex_css_missing";
+		| "stylex_css_missing"
+		| "target_metadata"
+		| "icon_missing";
 	message: string;
 	path?: string;
 };
@@ -136,9 +141,132 @@ function verifyWebAccessibleResources(
 	}
 }
 
-/** Verify the generated Chrome MV3 artifact at `root` against the extension policy. */
+function verifyTargetMetadata(
+	manifest: JsonObject,
+	target: BuildTarget,
+	errors: BuildVerificationError[],
+): void {
+	const chromium = target === "chrome" || target === "edge";
+	if (chromium && manifest.minimum_chrome_version !== "102") {
+		errors.push(
+			error(
+				"target_metadata",
+				`${target} builds must declare minimum_chrome_version 102`,
+				"manifest.json",
+			),
+		);
+	}
+	if (!chromium && manifest.minimum_chrome_version !== undefined) {
+		errors.push(
+			error(
+				"target_metadata",
+				`${target} builds must not declare minimum_chrome_version`,
+				"manifest.json",
+			),
+		);
+	}
+	const settings = isObject(manifest.browser_specific_settings)
+		? manifest.browser_specific_settings
+		: undefined;
+	if (target === "firefox") {
+		const gecko =
+			settings && isObject(settings.gecko) ? settings.gecko : undefined;
+		const collection =
+			gecko && isObject(gecko.data_collection_permissions)
+				? gecko.data_collection_permissions
+				: undefined;
+		if (
+			gecko?.id !== "@bloktica.yusoofsh" ||
+			gecko.strict_min_version !== "142.0" ||
+			JSON.stringify(collection?.required) !== JSON.stringify(["none"])
+		)
+			errors.push(
+				error(
+					"target_metadata",
+					"Firefox builds must declare the Bloktica Gecko ID, Firefox 142 minimum, and required none data collection",
+					"manifest.json",
+				),
+			);
+	} else if (target === "safari") {
+		const safari =
+			settings && isObject(settings.safari) ? settings.safari : undefined;
+		if (safari?.strict_min_version !== "16.4")
+			errors.push(
+				error(
+					"target_metadata",
+					"Safari builds must declare strict_min_version 16.4",
+					"manifest.json",
+				),
+			);
+	} else if (settings !== undefined) {
+		errors.push(
+			error(
+				"target_metadata",
+				`${target} builds must not declare browser_specific_settings`,
+				"manifest.json",
+			),
+		);
+	}
+}
+
+function verifyIcons(
+	root: string,
+	manifest: JsonObject,
+	errors: BuildVerificationError[],
+): void {
+	const icons = isObject(manifest.icons) ? manifest.icons : undefined;
+	const action = isObject(manifest.action) ? manifest.action : undefined;
+	const actionIcons =
+		action && isObject(action.default_icon) ? action.default_icon : undefined;
+	if (icons)
+		for (const [size, iconPath] of Object.entries(icons)) {
+			if (typeof iconPath !== "string" || !hasFile(root, iconPath))
+				errors.push(
+					error(
+						"icon_missing",
+						`declared manifest icon ${size} is missing`,
+						typeof iconPath === "string" ? iconPath : "manifest.json",
+					),
+				);
+		}
+	if (actionIcons)
+		for (const [size, iconPath] of Object.entries(actionIcons)) {
+			if (typeof iconPath !== "string" || !hasFile(root, iconPath))
+				errors.push(
+					error(
+						"icon_missing",
+						`declared action icon ${size} is missing`,
+						typeof iconPath === "string" ? iconPath : "manifest.json",
+					),
+				);
+		}
+	for (const size of ICON_SIZES) {
+		const key = String(size);
+		const iconPath = icons?.[key];
+		if (typeof iconPath !== "string" || !hasFile(root, iconPath))
+			errors.push(
+				error(
+					"icon_missing",
+					`manifest icon ${key}x${key} is missing`,
+					typeof iconPath === "string" ? iconPath : "manifest.json",
+				),
+			);
+		const actionPath = actionIcons?.[key];
+		if (typeof actionPath !== "string" || !hasFile(root, actionPath))
+			errors.push(
+				error(
+					"icon_missing",
+					`action icon ${key}x${key} is missing`,
+					typeof actionPath === "string" ? actionPath : "manifest.json",
+				),
+			);
+	}
+}
+
+/** Verify one generated MV3 artifact at `root` against the extension policy. */
 export function verifyBuild(
 	root = ".output/chrome-mv3",
+	target: BuildTarget = "chrome",
 ): BuildVerificationResult {
 	const buildRoot = resolve(root);
 	const manifestPath = resolve(buildRoot, "manifest.json");
@@ -176,11 +304,12 @@ export function verifyBuild(
 		errors.push(
 			error(
 				"manifest_version",
-				"manifest_version must be 3 for a Chrome MV3 build",
+				`manifest_version must be 3 for a ${target} MV3 build`,
 				"manifest.json",
 			),
 		);
 	}
+	verifyTargetMetadata(manifest, target, errors);
 
 	const permissions = stringArray(manifest.permissions) ?? [];
 	for (const required of REQUIRED_PERMISSIONS) {
@@ -234,15 +363,46 @@ export function verifyBuild(
 	}
 
 	verifyWebAccessibleResources(manifest, errors);
-	verifyEntrypoint(
-		buildRoot,
-		errors,
-		isObject(manifest.background)
-			? manifest.background.service_worker
-			: undefined,
-		"background",
-		"background.js",
-	);
+	const background = isObject(manifest.background)
+		? manifest.background
+		: undefined;
+	if (target === "firefox") {
+		const scripts =
+			background && Array.isArray(background.scripts)
+				? background.scripts
+				: undefined;
+		verifyEntrypoint(
+			buildRoot,
+			errors,
+			scripts?.length === 1 ? scripts[0] : undefined,
+			"background",
+			"background.js",
+		);
+		if (scripts?.length !== 1 || typeof scripts[0] !== "string")
+			errors.push(
+				error(
+					"target_metadata",
+					"Firefox background must use exactly one script",
+					"manifest.json",
+				),
+			);
+	} else {
+		verifyEntrypoint(
+			buildRoot,
+			errors,
+			background?.service_worker,
+			"background",
+			"background.js",
+		);
+		if (background?.service_worker === undefined)
+			errors.push(
+				error(
+					"target_metadata",
+					`${target} background must use a service worker`,
+					"manifest.json",
+				),
+			);
+	}
 	const actionPopup =
 		isObject(manifest.action) &&
 		typeof manifest.action.default_popup === "string"
@@ -275,6 +435,7 @@ export function verifyBuild(
 			),
 		);
 	}
+	verifyIcons(buildRoot, manifest, errors);
 
 	const stylexPattern = /\.x[a-zA-Z0-9_-]{3,}(?=\s*[{,])/;
 	const hasStylexCss = cssFiles(buildRoot).some((path) => {
@@ -299,7 +460,18 @@ export function verifyBuild(
 }
 
 function runCli(): void {
-	const result = verifyBuild(process.argv[2] ?? ".output/chrome-mv3");
+	const targetArgument = process.argv[3] ?? "chrome";
+	if (!(BUILD_TARGETS as readonly string[]).includes(targetArgument)) {
+		console.error(
+			`Unknown build target: ${targetArgument}. Expected one of ${BUILD_TARGETS.join(", ")}.`,
+		);
+		process.exitCode = 1;
+		return;
+	}
+	const result = verifyBuild(
+		process.argv[2] ?? ".output/chrome-mv3",
+		targetArgument as BuildTarget,
+	);
 	if (result.ok) {
 		console.log(`Build verification passed: ${result.root}`);
 		return;

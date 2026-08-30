@@ -6,7 +6,7 @@ import {
 import { createPinCredential, type PinCredential } from "../../src/domain/pin";
 
 const extensionId = "test-extension";
-const lockUrl = `chrome-extension://${extensionId}/lock.html`;
+const lockUrl = `moz-extension://${extensionId}/lock.html`;
 const sender = { id: extensionId };
 const lockSender = (tabId: number) => ({
 	id: extensionId,

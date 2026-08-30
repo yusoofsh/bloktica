@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" role="img" aria-labelledby="title description">
+  <title id="title">Bloktica</title>
+  <desc id="description">A cream lock on a teal rounded square.</desc>
+  <rect width="1024" height="1024" rx="224" fill="#087f73"/>
+  <path
+    d="M324 450v-82c0-124 84-216 188-216s188 92 188 216v82"
+    fill="none"
+    stroke="#fffdf9"
+    stroke-linecap="round"
+    stroke-width="92"
+  />
+  <rect x="220" y="408" width="584" height="420" rx="112" fill="#fffdf9"/>
+  <circle cx="512" cy="586" r="58" fill="#05645b"/>
+  <rect x="468" y="584" width="88" height="136" rx="44" fill="#05645b"/>
+</svg>
