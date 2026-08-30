@@ -30,6 +30,7 @@ jobs:
         with:
           minimum_release_age: 7d
           install: true
+          install_args: bun actionlint shellcheck
           cache: true
 
       - name: Install dependencies without lifecycle scripts
@@ -64,6 +65,7 @@ jobs:
         with:
           minimum_release_age: 7d
           install: true
+          install_args: bun
           cache: true
       - name: Install dependencies without lifecycle scripts
         run: mise exec -- bun install --frozen-lockfile --ignore-scripts
@@ -103,6 +105,7 @@ jobs:
         with:
           minimum_release_age: 7d
           install: true
+          install_args: bun
           cache: true
       - name: Install dependencies without lifecycle scripts
         run: mise exec -- bun install --frozen-lockfile --ignore-scripts

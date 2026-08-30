@@ -8,7 +8,13 @@ const repositoryFile = (path: string) =>
 
 describe("release naming", () => {
 	it("uses browser names for CI jobs and artifacts", () => {
-		const workflow = repositoryFile(".github/workflows/ci.yml");
+		const workflows = [
+			".github/workflows/ci.yml",
+			".github/workflows/release.yml",
+			".github/workflows/publish-release.yml",
+			".github/workflows/publish-stores.yml",
+		].map(repositoryFile);
+		const workflow = workflows.join("\n");
 		expect(workflow).toMatch(/name: Build \$\{\{ matrix\.display_name \}\}/);
 		for (const browser of ["Chrome", "Edge", "Firefox"]) {
 			expect(workflow).toContain(`display_name: ${browser}`);
