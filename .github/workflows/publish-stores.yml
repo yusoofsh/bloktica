@@ -1,0 +1,235 @@
+name: Publish browser stores
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Signed draft release tag, for example v0.2.1
+        required: true
+        type: string
+      store:
+        description: Store submission target
+        required: true
+        default: both
+        type: choice
+        options:
+          - both
+          - edge
+          - firefox
+      dry_run:
+        description: Authenticate and validate without uploading
+        required: true
+        default: true
+        type: boolean
+      approval:
+        description: For an upload, type SUBMIT followed by the tag; leave blank for dry-run
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-stores-${{ inputs.tag }}-${{ inputs.store }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Verify signed release
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      commit: ${{ steps.release.outputs.commit }}
+      version: ${{ steps.release.outputs.version }}
+    steps:
+      - name: Require dispatch from main
+        env:
+          WORKFLOW_REF: ${{ github.ref }}
+        run: |
+          if [[ "$WORKFLOW_REF" != "refs/heads/main" ]]; then
+            printf 'store publication must be dispatched from main, not %s\n' "$WORKFLOW_REF" >&2
+            exit 1
+          fi
+      - name: Check out release tag
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+          ref: ${{ inputs.tag }}
+      - name: Require a release commit from main
+        env:
+          APPROVAL: ${{ inputs.approval }}
+          DRY_RUN: ${{ inputs.dry_run }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          if [[ ! "$RELEASE_TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            printf 'release tag must use vX.Y.Z format: %s\n' "$RELEASE_TAG" >&2
+            exit 1
+          fi
+          git fetch --no-tags origin main
+          git merge-base --is-ancestor HEAD origin/main || {
+            printf '%s\n' "release tag must point to a commit reachable from main" >&2
+            exit 1
+          }
+          if [[ "$DRY_RUN" != "true" && "$APPROVAL" != "SUBMIT $RELEASE_TAG" ]]; then
+            printf 'non-dry-run submission requires the exact approval text: SUBMIT %s\n' "$RELEASE_TAG" >&2
+            exit 1
+          fi
+      - name: Install verification toolchain from mise.toml
+        uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+        with:
+          minimum_release_age: 7d
+          install: true
+          install_args: bun cosign
+          cache: true
+      - name: Validate release metadata
+        id: release
+        env:
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          version="$(mise exec -- bun scripts/prepare-release-assets.ts --tag "$RELEASE_TAG" --validate-only)"
+          printf 'commit=%s\n' "$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
+      - name: Download GitHub release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag }}
+        run: |
+          is_draft="$(gh release view "$RELEASE_TAG" --json isDraft --jq .isDraft)"
+          if [[ "$is_draft" != "true" ]]; then
+            printf 'store submission requires draft release %s\n' "$RELEASE_TAG" >&2
+            exit 1
+          fi
+          gh release download "$RELEASE_TAG" --dir release-assets
+      - name: Verify checksums and Sigstore identities
+        env:
+          CERTIFICATE_IDENTITY: https://github.com/${{ github.repository }}/.github/workflows/release.yml@refs/tags/${{ inputs.tag }}
+          RELEASE_TAG: ${{ inputs.tag }}
+          VERSION: ${{ steps.release.outputs.version }}
+        run: |
+          commit_sha="$(git rev-parse HEAD)"
+          mise exec -- bash scripts/release-assets.sh \
+            verify release-assets "$RELEASE_TAG" "$VERSION" "$CERTIFICATE_IDENTITY" "$commit_sha"
+      - name: Upload verified store inputs
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: verified-store-inputs-${{ inputs.tag }}
+          path: release-assets
+          if-no-files-found: error
+          retention-days: 7
+
+  edge:
+    name: Submit Edge Add-ons update
+    if: inputs.store == 'edge' || inputs.store == 'both'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out release tag
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ needs.verify.outputs.commit }}
+      - name: Install Bun from mise.toml
+        uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+        with:
+          minimum_release_age: 7d
+          install: true
+          install_args: bun
+          cache: true
+      - name: Install dependencies without lifecycle scripts
+        run: mise exec -- bun install --frozen-lockfile --ignore-scripts
+      - name: Download verified store inputs
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: verified-store-inputs-${{ inputs.tag }}
+          path: release-assets
+      - name: Require Edge credentials
+        env:
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+          EDGE_CLIENT_ID: ${{ vars.EDGE_CLIENT_ID }}
+          EDGE_PRODUCT_ID: ${{ vars.EDGE_PRODUCT_ID }}
+        run: |
+          missing=()
+          [[ -n "$EDGE_API_KEY" ]] || missing+=(EDGE_API_KEY)
+          [[ -n "$EDGE_CLIENT_ID" ]] || missing+=(EDGE_CLIENT_ID)
+          [[ -n "$EDGE_PRODUCT_ID" ]] || missing+=(EDGE_PRODUCT_ID)
+          if (( ${#missing[@]} > 0 )); then
+            printf 'missing required Edge settings: %s\n' "${missing[*]}" >&2
+            exit 1
+          fi
+      - name: Submit Edge package
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          EDGE_API_KEY: ${{ secrets.EDGE_API_KEY }}
+          EDGE_CLIENT_ID: ${{ vars.EDGE_CLIENT_ID }}
+          EDGE_PRODUCT_ID: ${{ vars.EDGE_PRODUCT_ID }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          submit_args=(submit --edge-zip "release-assets/bloktica-${VERSION}-edge.zip")
+          [[ "$DRY_RUN" == "true" ]] && submit_args+=(--dry-run)
+          mise exec -- bunx --bun --no-install wxt "${submit_args[@]}"
+
+  firefox:
+    name: Submit Firefox Add-ons update
+    if: inputs.store == 'firefox' || inputs.store == 'both'
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Check out release tag
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+          ref: ${{ needs.verify.outputs.commit }}
+      - name: Install Bun from mise.toml
+        uses: jdx/mise-action@c2a87611a18de5b3828c5652fe268e992400cb5c # v4.3.0
+        with:
+          minimum_release_age: 7d
+          install: true
+          install_args: bun
+          cache: true
+      - name: Install dependencies without lifecycle scripts
+        run: mise exec -- bun install --frozen-lockfile --ignore-scripts
+      - name: Download verified store inputs
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: verified-store-inputs-${{ inputs.tag }}
+          path: release-assets
+      - name: Require Firefox credentials
+        env:
+          FIREFOX_CHANNEL: ${{ vars.FIREFOX_CHANNEL }}
+          FIREFOX_EXTENSION_ID: ${{ vars.FIREFOX_EXTENSION_ID }}
+          FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}
+          FIREFOX_JWT_SECRET: ${{ secrets.FIREFOX_JWT_SECRET }}
+        run: |
+          missing=()
+          [[ -n "$FIREFOX_JWT_ISSUER" ]] || missing+=(FIREFOX_JWT_ISSUER)
+          [[ -n "$FIREFOX_JWT_SECRET" ]] || missing+=(FIREFOX_JWT_SECRET)
+          [[ -n "$FIREFOX_EXTENSION_ID" ]] || missing+=(FIREFOX_EXTENSION_ID)
+          [[ -n "$FIREFOX_CHANNEL" ]] || missing+=(FIREFOX_CHANNEL)
+          if (( ${#missing[@]} > 0 )); then
+            printf 'missing required Firefox settings: %s\n' "${missing[*]}" >&2
+            exit 1
+          fi
+          if [[ "$FIREFOX_CHANNEL" != "listed" ]]; then
+            printf '%s\n' "FIREFOX_CHANNEL must be listed for the approved store release" >&2
+            exit 1
+          fi
+      - name: Submit Firefox package
+        env:
+          DRY_RUN: ${{ inputs.dry_run }}
+          FIREFOX_CHANNEL: ${{ vars.FIREFOX_CHANNEL }}
+          FIREFOX_EXTENSION_ID: ${{ vars.FIREFOX_EXTENSION_ID }}
+          FIREFOX_JWT_ISSUER: ${{ secrets.FIREFOX_JWT_ISSUER }}
+          FIREFOX_JWT_SECRET: ${{ secrets.FIREFOX_JWT_SECRET }}
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: |
+          submit_args=(
+            submit
+            --firefox-zip "release-assets/bloktica-${VERSION}-firefox.zip"
+            --firefox-sources-zip "release-assets/bloktica-${VERSION}-sources.zip"
+          )
+          [[ "$DRY_RUN" == "true" ]] && submit_args+=(--dry-run)
+          mise exec -- bunx --bun --no-install wxt "${submit_args[@]}"
