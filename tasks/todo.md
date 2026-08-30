@@ -12,6 +12,6 @@
 - [x] Popup and lock screen
   - Acceptance: initial setup, protected settings, cooldown, and current-tab unlock work with keyboard-accessible forms.
   - Verify: UI tests and browser QA.
-- [ ] Delivery
+- [x] Delivery
   - Acceptance: full gate passes, generated manifest is least-privilege, review is clean, and the remote branch is green.
   - Verify: `bun run check`, CI, clean Git status, and remote branch SHA parity.
