@@ -58,7 +58,7 @@
 		"@webext-core/fake-browser": "^2.0.2",
 		"@wxt-dev/module-react": "^1.1.5",
 		"jsdom": "^31.2.0",
-		"typescript": "^5.9.3",
+		"typescript": "^7.0.2",
 		"vitest": "^4.1.11",
 		"web-ext": "10.10.0",
 		"wxt": "^0.21.5"
