@@ -26,7 +26,8 @@ describe("signed release workflows", () => {
 
 	it("stages a keyless-signed draft without publisher secrets", () => {
 		const release = workflow("release.yml");
-		expect(release).toContain("- 'v*.*.*'");
+		// The formatter owns the quoting style; the tag pattern is the contract.
+		expect(release).toMatch(/["']v\*\.\*\.\*["']/);
 		expect(release).toContain("id-token: write");
 		expect(release).toContain("sign release-assets");
 		expect(release).toContain("verify release-assets");

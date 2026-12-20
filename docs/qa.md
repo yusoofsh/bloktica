@@ -27,10 +27,10 @@ Controller regression tests verify that a locked top-level client route creates 
 
 ## Browser matrix
 
-| Target | Minimum | Package validation | Interactive QA |
-| --- | --- | --- | --- |
-| Chrome | 102 | MV3 build, manifest, archive | Verified above |
-| Edge | 102 | MV3 build, manifest, archive | Not claimed |
-| Firefox | 142 | MV3 build, manifest, archive, `web-ext lint` | Not claimed |
-| Safari | 16.4 | MV3 build, manifest, runtime guard, archive, Xcode conversion and local-development app packaging on macOS | Not claimed |
-| Brave, Vivaldi, Opera, other Chromium | Current supported release | Use verified Chrome MV3 package | Not claimed |
+| Target                                | Minimum                   | Package validation                                                                                         | Interactive QA |
+| ------------------------------------- | ------------------------- | ---------------------------------------------------------------------------------------------------------- | -------------- |
+| Chrome                                | 102                       | MV3 build, manifest, archive                                                                               | Verified above |
+| Edge                                  | 102                       | MV3 build, manifest, archive                                                                               | Not claimed    |
+| Firefox                               | 142                       | MV3 build, manifest, archive, `web-ext lint`                                                               | Not claimed    |
+| Safari                                | 16.4                      | MV3 build, manifest, runtime guard, archive, Xcode conversion and local-development app packaging on macOS | Not claimed    |
+| Brave, Vivaldi, Opera, other Chromium | Current supported release | Use verified Chrome MV3 package                                                                            | Not claimed    |

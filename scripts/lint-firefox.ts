@@ -14,7 +14,7 @@ type LintReport = {
 	warnings?: unknown;
 };
 
-const REVIEWED_REACT_COLUMNS = new Set([1777, 4644]);
+const REVIEWED_REACT_COLUMNS = new Set([1781, 4696]);
 const FORBIDDEN_SOURCE_SINK = /\bdangerouslySetInnerHTML\b|\.innerHTML\s*=/;
 
 function parseLintMessages(value: unknown): LintMessage[] | null {

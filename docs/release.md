@@ -6,16 +6,16 @@ Bloktica uses two kinds of trust. GitHub release integrity comes from keyless Si
 
 Every `vX.Y.Z` draft contains exactly these payloads and one `<payload>.sigstore.json` bundle for each:
 
-| Payload | CI integrity | Browser trust |
-| --- | --- | --- |
-| `bloktica-X.Y.Z-chrome.zip` | Sigstore + SHA-256 | Local/unpacked package; Chrome Web Store is skipped because registration is paid |
-| `bloktica-X.Y.Z-edge.zip` | Sigstore + SHA-256 | Microsoft signs the store-distributed package after Edge Add-ons review |
-| `bloktica-X.Y.Z-firefox.zip` | Sigstore + SHA-256 | Mozilla signs the store-distributed package after AMO review |
-| `bloktica-X.Y.Z-safari.zip` | Sigstore + SHA-256 | Local Safari conversion only |
-| `bloktica-X.Y.Z-safari-app.zip` | Sigstore + SHA-256 | Not Developer ID signed or notarized because Apple membership is paid |
-| `bloktica-X.Y.Z-sources.zip` | Sigstore + SHA-256 | Source-review archive for AMO |
-| `SHA256SUMS.txt` | Sigstore | Covers all six archives |
-| `RELEASE-PROVENANCE.json` | Sigstore | Binds the release tag and workflow identity to the immutable source commit |
+| Payload                         | CI integrity       | Browser trust                                                                    |
+| ------------------------------- | ------------------ | -------------------------------------------------------------------------------- |
+| `bloktica-X.Y.Z-chrome.zip`     | Sigstore + SHA-256 | Local/unpacked package; Chrome Web Store is skipped because registration is paid |
+| `bloktica-X.Y.Z-edge.zip`       | Sigstore + SHA-256 | Microsoft signs the store-distributed package after Edge Add-ons review          |
+| `bloktica-X.Y.Z-firefox.zip`    | Sigstore + SHA-256 | Mozilla signs the store-distributed package after AMO review                     |
+| `bloktica-X.Y.Z-safari.zip`     | Sigstore + SHA-256 | Local Safari conversion only                                                     |
+| `bloktica-X.Y.Z-safari-app.zip` | Sigstore + SHA-256 | Not Developer ID signed or notarized because Apple membership is paid            |
+| `bloktica-X.Y.Z-sources.zip`    | Sigstore + SHA-256 | Source-review archive for AMO                                                    |
+| `SHA256SUMS.txt`                | Sigstore           | Covers all six archives                                                          |
+| `RELEASE-PROVENANCE.json`       | Sigstore           | Binds the release tag and workflow identity to the immutable source commit       |
 
 Sigstore keyless signing publishes the repository/workflow identity and artifact digest to the public Rekor transparency log. No long-lived signing key is stored in GitHub.
 
