@@ -1,0 +1,45 @@
+{
+	"version": 1,
+	"entries": [
+		{
+			"file": ".github/workflows/publish-release.yml",
+			"rule": "excessive-permissions",
+			"fingerprint": "90b223db1cdd1688",
+			"context": "1b48e720ba42bc5e",
+			"occurrence": 0,
+			"message": "\"contents: write\" is set at the workflow level: it lets the job push commits and tags and create or delete releases, and a job added later inherits it silently. set \"permissions: {}\" at the workflow level and grant \"contents: write\" on the job"
+		},
+		{
+			"file": ".github/workflows/release.yml",
+			"rule": "cache-poisoning",
+			"fingerprint": "55a93c2610c7d7bd",
+			"context": "a0d268f299b1828b",
+			"occurrence": 0,
+			"message": "jdx/mise-action restores a cache although the workflow runs on pushed tags, so a poisoned cache entry can end up in the published artifacts. set \"cache: false\", or set \"cache-mode: none\" on the job"
+		},
+		{
+			"file": ".github/workflows/release.yml",
+			"rule": "cache-poisoning",
+			"fingerprint": "6f623a96496630af",
+			"context": "13d9c8b97cada219",
+			"occurrence": 0,
+			"message": "jdx/mise-action restores a cache although the workflow runs on pushed tags, so a poisoned cache entry can end up in the published artifacts. set \"cache: false\", or set \"cache-mode: none\" on the job"
+		},
+		{
+			"file": ".github/workflows/release.yml",
+			"rule": "cache-poisoning",
+			"fingerprint": "2525ab38b58f3446",
+			"context": "2796b308f3cf8bc0",
+			"occurrence": 0,
+			"message": "jdx/mise-action restores a cache although the workflow runs on pushed tags, so a poisoned cache entry can end up in the published artifacts. set \"cache: false\", or set \"cache-mode: none\" on the job"
+		},
+		{
+			"file": ".github/workflows/release.yml",
+			"rule": "cache-poisoning",
+			"fingerprint": "33e6921b0fe86ac0",
+			"context": "449ee1b9dc813403",
+			"occurrence": 0,
+			"message": "jdx/mise-action restores a cache although the workflow runs on pushed tags, so a poisoned cache entry can end up in the published artifacts. set \"cache: false\", or set \"cache-mode: none\" on the job"
+		}
+	]
+}
