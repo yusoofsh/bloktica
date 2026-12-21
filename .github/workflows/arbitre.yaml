@@ -19,7 +19,7 @@ concurrency:
 jobs:
   lint:
     name: Lint Workflows
-    runs-on: ubuntu-slim
+    runs-on: instabox-medium
     timeout-minutes: 10
     permissions:
       contents: read
