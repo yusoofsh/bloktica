@@ -32,3 +32,4 @@ self-hosted-runner:
     - dsg-fringe
     - petfirst-owned
     - ubuntu-slim
+    - instabox-medium

@@ -23,7 +23,7 @@ concurrency:
 jobs:
   verify-and-publish:
     name: Verify and publish GitHub release
-    runs-on: ubuntu-latest
+    runs-on: instabox-medium
     timeout-minutes: 10
     steps:
       - name: Require dispatch from main

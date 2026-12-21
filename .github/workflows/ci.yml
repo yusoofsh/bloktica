@@ -18,7 +18,7 @@ concurrency:
 jobs:
   quality:
     name: Lint, test, and build
-    runs-on: ubuntu-latest
+    runs-on: instabox-medium
     timeout-minutes: 10
 
     steps:
@@ -45,7 +45,7 @@ jobs:
   browser-build:
     name: Build ${{ matrix.display_name }}
     needs: quality
-    runs-on: ubuntu-latest
+    runs-on: instabox-medium
     timeout-minutes: 10
     strategy:
       fail-fast: false
