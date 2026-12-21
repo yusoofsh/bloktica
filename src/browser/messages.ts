@@ -90,8 +90,7 @@ export type BackgroundError = {
 };
 
 export type BackgroundResult<T> =
-	| { ok: true; data: T }
-	| { ok: false; error: BackgroundError };
+	{ ok: true; data: T } | { ok: false; error: BackgroundError };
 
 export type ResponseByRequestType = {
 	"get-status": BackgroundResult<ProtectionStatus>;
