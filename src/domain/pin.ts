@@ -19,12 +19,10 @@ export type PinCredential = {
 };
 
 export type PinCredentialResult =
-	| { ok: true; value: PinCredential }
-	| { ok: false; error: PinError };
+	{ ok: true; value: PinCredential } | { ok: false; error: PinError };
 
 export type PinVerificationResult =
-	| { ok: true; valid: boolean }
-	| { ok: false; error: PinError };
+	{ ok: true; valid: boolean } | { ok: false; error: PinError };
 
 const invalidPin = (): PinError => ({
 	code: "invalid_pin",
