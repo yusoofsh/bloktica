@@ -28,6 +28,9 @@
       },
     },
   },
+  "patchedDependencies": {
+    "cheerio-select@2.1.0": "patches/cheerio-select@2.1.0.patch",
+  },
   "overrides": {
     "css-what": "8.1.0",
     "domutils": "4.1.0",
