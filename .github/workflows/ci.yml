@@ -3,9 +3,10 @@ name: CI
 on:
   pull_request:
   push:
+    # The default branch only. A push to `feature/**` fired both this run and
+    # the pull request's run of the same workflow on the same commit.
     branches:
       - main
-      - "feature/**"
   workflow_dispatch:
 
 permissions:
@@ -18,6 +19,15 @@ concurrency:
 jobs:
   quality:
     name: Lint, test, and build
+    # The pull request run already validated this tree. Only a direct push to
+    # `main` is validated again, so a squash or merge commit from a pull
+    # request starts no runner box. The builds below need this job, so they
+    # are skipped with it.
+    if: >-
+      github.event_name != 'push' ||
+      (github.event.head_commit.message != null &&
+      !startsWith(github.event.head_commit.message, 'Merge pull request #') &&
+      !contains(github.event.head_commit.message, '(#'))
     runs-on: instabox-medium
     timeout-minutes: 10
 

@@ -3,11 +3,19 @@ name: Arbitre
 # Checks the workflows, the composite actions and the Dependabot configuration
 # of this repository with arbitre. The findings that predate the check live in
 # .github/arbitre-baseline.json, so only a new finding fails the job.
+#
+# It runs only when .github changes: Instabox's free plan allows 100 starts a
+# day, and Arbitre reads nothing outside .github (the workflows, the composite
+# actions and dependabot.yml).
 on:
   pull_request:
+    paths:
+      - ".github/**"
   push:
     branches:
       - main
+    paths:
+      - ".github/**"
 
 permissions:
   contents: read
@@ -19,6 +27,14 @@ concurrency:
 jobs:
   lint:
     name: Lint Workflows
+    # The pull request run already validated this tree. Only a direct push to
+    # `main` is validated again, so a squash or merge commit from a pull
+    # request starts no runner box.
+    if: >-
+      github.event_name != 'push' ||
+      (github.event.head_commit.message != null &&
+      !startsWith(github.event.head_commit.message, 'Merge pull request #') &&
+      !contains(github.event.head_commit.message, '(#'))
     runs-on: instabox-medium
     timeout-minutes: 10
     permissions:
