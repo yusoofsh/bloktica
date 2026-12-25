@@ -1,0 +1,85 @@
+diff --git a/lib/esm/index.js b/lib/esm/index.js
+index ea6c7f018b0c336c1ebc29ca56a989175c642c35..5c10d84fd053dfb8af60d947c4e62171750d6555 100644
+--- a/lib/esm/index.js
++++ b/lib/esm/index.js
+@@ -1,6 +1,8 @@
+ import { parse, SelectorType, isTraversal } from "css-what";
+ import { _compileToken as compileToken, prepareContext, } from "css-select";
+-import * as DomUtils from "domutils";
++import * as DomUtilsBase from "domutils";
++import { isTag } from "domhandler";
++const DomUtils = { ...DomUtilsBase, isTag };
+ import * as boolbase from "boolbase";
+ import { getDocumentRoot, groupSelectors } from "./helpers.js";
+ import { isFilter, getLimit, } from "./positionals.js";
+@@ -22,7 +24,7 @@ export function some(elements, selector, options = {}) {
+     if (typeof selector === "function")
+         return elements.some(selector);
+     const [plain, filtered] = groupSelectors(parse(selector));
+-    return ((plain.length > 0 && elements.some(compileToken(plain, options))) ||
++    return ((plain.length > 0 && elements.some(compileToken(plain, { adapter: DomUtils, ...options }))) ||
+         filtered.some((sel) => filterBySelector(sel, elements, options).length > 0));
+ }
+ function filterByPosition(filter, elems, data, options) {
+@@ -224,7 +226,7 @@ function findFilterElements(root, selector, options, queryForSelector, totalLimi
+                 filterElements(result, [remainingSelector], options);
+ }
+ function findElements(root, sel, options, limit) {
+-    const query = compileToken(sel, options, root);
++    const query = compileToken(sel, { adapter: DomUtils, ...options }, root);
+     return find(root, query, limit);
+ }
+ function find(root, query, limit = Infinity) {
+@@ -235,7 +237,7 @@ function filterElements(elements, sel, options) {
+     const els = (Array.isArray(elements) ? elements : [elements]).filter(DomUtils.isTag);
+     if (els.length === 0)
+         return els;
+-    const query = compileToken(sel, options);
++    const query = compileToken(sel, { adapter: DomUtils, ...options });
+     return query === boolbase.trueFunc ? els : els.filter(query);
+ }
+ //# sourceMappingURL=index.js.map
+\ No newline at end of file
+diff --git a/lib/index.js b/lib/index.js
+index 9366d713914a87fa7f2691629b0e652d2c150724..54612cb3dcf0c7322a3792de208b13757d31f997 100644
+--- a/lib/index.js
++++ b/lib/index.js
+@@ -46,7 +46,9 @@ Object.defineProperty(exports, "__esModule", { value: true });
+ exports.select = exports.filter = exports.some = exports.is = exports.aliases = exports.pseudos = exports.filters = void 0;
+ var css_what_1 = require("css-what");
+ var css_select_1 = require("css-select");
+-var DomUtils = __importStar(require("domutils"));
++var DomUtilsBase = __importStar(require("domutils"));
++var domhandler_1 = require("domhandler");
++var DomUtils = __assign(__assign({}, DomUtilsBase), { isTag: domhandler_1.isTag });
+ var boolbase = __importStar(require("boolbase"));
+ var helpers_js_1 = require("./helpers.js");
+ var positionals_js_1 = require("./positionals.js");
+@@ -74,7 +76,7 @@ function some(elements, selector, options) {
+     if (typeof selector === "function")
+         return elements.some(selector);
+     var _a = (0, helpers_js_1.groupSelectors)((0, css_what_1.parse)(selector)), plain = _a[0], filtered = _a[1];
+-    return ((plain.length > 0 && elements.some((0, css_select_1._compileToken)(plain, options))) ||
++    return ((plain.length > 0 && elements.some((0, css_select_1._compileToken)(plain, __assign({ adapter: DomUtils }, options)))) ||
+         filtered.some(function (sel) { return filterBySelector(sel, elements, options).length > 0; }));
+ }
+ exports.some = some;
+@@ -284,7 +286,7 @@ function findFilterElements(root, selector, options, queryForSelector, totalLimi
+                 filterElements(result, [remainingSelector], options);
+ }
+ function findElements(root, sel, options, limit) {
+-    var query = (0, css_select_1._compileToken)(sel, options, root);
++    var query = (0, css_select_1._compileToken)(sel, __assign({ adapter: DomUtils }, options), root);
+     return find(root, query, limit);
+ }
+ function find(root, query, limit) {
+@@ -296,7 +298,7 @@ function filterElements(elements, sel, options) {
+     var els = (Array.isArray(elements) ? elements : [elements]).filter(DomUtils.isTag);
+     if (els.length === 0)
+         return els;
+-    var query = (0, css_select_1._compileToken)(sel, options);
++    var query = (0, css_select_1._compileToken)(sel, __assign({ adapter: DomUtils }, options));
+     return query === boolbase.trueFunc ? els : els.filter(query);
+ }
+ //# sourceMappingURL=index.js.map
+\ No newline at end of file
