@@ -4,9 +4,8 @@ name: Arbitre
 # of this repository with arbitre. The findings that predate the check live in
 # .github/arbitre-baseline.json, so only a new finding fails the job.
 #
-# It runs only when .github changes: Instabox's free plan allows 100 starts a
-# day, and Arbitre reads nothing outside .github (the workflows, the composite
-# actions and dependabot.yml).
+# It runs only when .github changes, because Arbitre reads nothing outside
+# .github (the workflows, the composite actions and dependabot.yml).
 on:
   pull_request:
     paths:
@@ -35,7 +34,7 @@ jobs:
       (github.event.head_commit.message != null &&
       !startsWith(github.event.head_commit.message, 'Merge pull request #') &&
       !contains(github.event.head_commit.message, '(#'))
-    runs-on: instabox-medium
+    runs-on: ubuntu-slim
     timeout-minutes: 10
     permissions:
       contents: read
