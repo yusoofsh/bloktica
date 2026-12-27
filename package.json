@@ -59,7 +59,7 @@
 		"@wxt-dev/module-react": "^1.1.5",
 		"jsdom": "^31.3.0",
 		"typescript": "^7.0.2",
-		"vitest": "^4.1.12",
+		"vitest": "^5.1.2",
 		"web-ext": "10.10.0",
 		"wxt": "^0.21.5"
 	},
