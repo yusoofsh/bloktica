@@ -37,7 +37,7 @@ concurrency:
 jobs:
   verify:
     name: Verify signed release
-    runs-on: instabox-medium
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       commit: ${{ steps.release.outputs.commit }}
@@ -135,7 +135,7 @@ jobs:
     name: Submit Edge Add-ons update
     if: inputs.store == 'edge' || inputs.store == 'both'
     needs: verify
-    runs-on: instabox-medium
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Check out release tag
@@ -187,7 +187,7 @@ jobs:
     name: Submit Firefox Add-ons update
     if: inputs.store == 'firefox' || inputs.store == 'both'
     needs: verify
-    runs-on: instabox-medium
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Check out release tag
