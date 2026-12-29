@@ -15,7 +15,7 @@ concurrency:
 jobs:
   metadata:
     name: Validate release tag
-    runs-on: ubuntu-latest
+    runs-on: instabox-medium
     timeout-minutes: 5
     outputs:
       commit: ${{ steps.release.outputs.commit }}
@@ -62,7 +62,7 @@ jobs:
   quality:
     name: Lint, test, and build
     needs: metadata
-    runs-on: ubuntu-latest
+    runs-on: instabox-medium
     timeout-minutes: 10
     steps:
       - name: Check out tagged source
@@ -88,7 +88,7 @@ jobs:
     needs:
       - metadata
       - quality
-    runs-on: ubuntu-latest
+    runs-on: instabox-medium
     timeout-minutes: 10
     strategy:
       fail-fast: false
@@ -188,7 +188,7 @@ jobs:
       - metadata
       - browser-build
       - safari-build
-    runs-on: ubuntu-latest
+    runs-on: instabox-medium
     timeout-minutes: 10
     permissions:
       contents: read
@@ -234,7 +234,7 @@ jobs:
     needs:
       - metadata
       - sign
-    runs-on: ubuntu-latest
+    runs-on: instabox-medium
     timeout-minutes: 10
     permissions:
       contents: write

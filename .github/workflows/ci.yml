@@ -28,7 +28,7 @@ jobs:
       (github.event.head_commit.message != null &&
       !startsWith(github.event.head_commit.message, 'Merge pull request #') &&
       !contains(github.event.head_commit.message, '(#'))
-    runs-on: ubuntu-latest
+    runs-on: instabox-medium
     timeout-minutes: 10
 
     steps:
@@ -55,7 +55,7 @@ jobs:
   browser-build:
     name: Build ${{ matrix.display_name }}
     needs: quality
-    runs-on: ubuntu-latest
+    runs-on: instabox-medium
     timeout-minutes: 10
     strategy:
       fail-fast: false
