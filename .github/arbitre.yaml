@@ -31,6 +31,5 @@ self-hosted-runner:
     - dsg-orchid
     - dsg-fringe
     - petfirst-owned
-    - instabox-medium
     - ubuntu-slim
     - ubuntu-latest
