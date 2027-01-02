@@ -104,6 +104,8 @@ jobs:
 
   safari-build:
     name: Build Safari
+    # Off by default: set the repository variable DESKTOP_CI to true to use macOS and Windows runners.
+    if: vars.DESKTOP_CI == 'true'
     needs: quality
     runs-on: macos-15
     timeout-minutes: 15

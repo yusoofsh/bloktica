@@ -51,7 +51,6 @@ archive_names=(
 	"bloktica-${version}-edge.zip"
 	"bloktica-${version}-firefox.zip"
 	"bloktica-${version}-safari.zip"
-	"bloktica-${version}-safari-app.zip"
 	"bloktica-${version}-sources.zip"
 )
 provenance_name="RELEASE-PROVENANCE.json"
