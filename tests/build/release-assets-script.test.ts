@@ -77,7 +77,7 @@ describe("release asset signing script", () => {
 
 		expect(result.stderr).toBe("");
 		expect(result.status).toBe(0);
-		expect(result.stdout).toContain("verified 8 signed release payloads");
+		expect(result.stdout).toContain("verified 7 signed release payloads");
 		const provenance = JSON.parse(
 			await readFile(join(assets, "RELEASE-PROVENANCE.json"), "utf8"),
 		);

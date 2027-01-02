@@ -8,7 +8,6 @@ export const RELEASE_ASSET_SUFFIXES = [
 	"edge.zip",
 	"firefox.zip",
 	"safari.zip",
-	"safari-app.zip",
 	"sources.zip",
 ] as const;
 
